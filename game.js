@@ -62,6 +62,7 @@
         return {
           value,
           activationCount,
+          currentSum: 0,
           beads: Array.from({ length: BEADS_PER_ROD }, (_, position) => ({
             index: position,
             position: position < activationCount ? "lower" : "upper",
@@ -82,14 +83,16 @@
   }
 
   function refreshSums(state) {
+    state.columns.forEach((column) => {
+      column.currentSum = column.value * column.activationCount;
+    });
     state.totalSum = state.columns.reduce(
-      (sum, column) => sum + column.activationCount * column.value,
+      (sum, column) => sum + column.currentSum,
       0
     );
     state.nodes.forEach((node) => {
       node.currentSum = node.columnIndices.reduce((sum, index) => {
-        const column = state.columns[index];
-        return sum + column.activationCount * column.value;
+        return sum + state.columns[index].currentSum;
       }, 0);
     });
   }
@@ -278,7 +281,8 @@
 
       node.columnIndices.forEach((rod, position) => {
         const x = left + columnGap * (position + 0.5) + 10;
-        const column = { center: x, beamY, beadRadius, beadHeight, rowGap, lowerY, verticalScale };
+        const labelFontSize = Math.max(7, Math.min(10, columnGap / 5));
+        const column = { center: x, beamY, beadRadius, beadHeight, rowGap, lowerY, verticalScale, labelFontSize };
         columns[rod] = column;
         drawRod(x, rod, column, board);
       });
@@ -318,8 +322,9 @@
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillStyle = "#b9b1a0";
-    context.font = "500 11px 'DM Mono', monospace";
-    context.fillText(String(gameState.columns[rod].value), x, board.top + 37);
+    context.font = `500 ${column.labelFontSize}px 'DM Mono', monospace`;
+    const columnState = gameState.columns[rod];
+    context.fillText(`${columnState.value}×${columnState.activationCount}=${columnState.currentSum}`, x, board.top + 37);
   }
 
   function drawCavern(width, height) {
@@ -581,7 +586,10 @@
     puzzleNumber.textContent = String(puzzleIndex + 1).padStart(2, "0");
     hintText.textContent = "←/→ select · ↑/↓ move";
     const nodeInstructions = gameState.nodes.map((node) => `${node.label} target ${node.targetSum}`).join(", ");
-    canvas.setAttribute("aria-label", `Interactive abacus. ${nodeInstructions}. Use left and right arrows to select a bead, then up or down to move it.`);
+    const columnSums = gameState.columns.map((column, index) => (
+      `column ${index + 1}: value ${column.value}, ${column.activationCount} active, sum ${column.currentSum}`
+    )).join("; ");
+    canvas.setAttribute("aria-label", `Interactive abacus. ${nodeInstructions}. Column sums: ${columnSums}. Use left and right arrows to select a bead, then up or down to move it.`);
     progressFill.style.width = `${(gameState.remainingMoves / MAX_MOVES) * 100}%`;
     progressFill.style.background = gameState.remainingMoves <= 2
       ? "linear-gradient(90deg, #a96142, #e9a47e)"
