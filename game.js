@@ -8,6 +8,7 @@
     {
       targetSum: 13,
       startCounts: [0, 1, 0, 1, 0],
+      targetCounts: [1, 2, 0, 1, 0],
       nodes: [
         { label: "NODE A", targetSum: 5, columnIndices: [0, 1, 2] },
         { label: "NODE B", targetSum: 8, columnIndices: [3, 4] }
@@ -17,12 +18,14 @@
     {
       targetSum: 25,
       startCounts: [2, 0, 1, 0, 1],
+      targetCounts: [1, 2, 1, 0, 1],
       nodes: [{ label: "NODE A", targetSum: 25, columnIndices: [0, 1, 2, 3, 4] }],
       title: "Find the quiet path to twenty-five."
     },
     {
       targetSum: 30,
       startCounts: [0, 1, 1, 0, 0],
+      targetCounts: [2, 0, 1, 1, 1],
       nodes: [{ label: "NODE A", targetSum: 30, columnIndices: [0, 1, 2, 3, 4] }],
       title: "Every little slide adds up."
     }
@@ -62,7 +65,10 @@
         return {
           value,
           activationCount,
+          targetActivationCount: puzzle.targetCounts[index],
           currentSum: 0,
+          targetSum: 0,
+          isBalanced: false,
           beads: Array.from({ length: BEADS_PER_ROD }, (_, position) => ({
             index: position,
             position: position < activationCount ? "lower" : "upper",
@@ -85,6 +91,8 @@
   function refreshSums(state) {
     state.columns.forEach((column) => {
       column.currentSum = column.value * column.activationCount;
+      column.targetSum = column.value * column.targetActivationCount;
+      column.isBalanced = column.currentSum === column.targetSum;
     });
     state.totalSum = state.columns.reduce(
       (sum, column) => sum + column.currentSum,
@@ -181,7 +189,8 @@
   }
 
   function puzzleSolved() {
-    return gameState.nodes.every((node) => node.currentSum === node.targetSum);
+    return gameState.columns.every((column) => column.isBalanced)
+      && gameState.nodes.every((node) => node.currentSum === node.targetSum);
   }
 
   function sizeCanvas() {
@@ -252,7 +261,7 @@
       context.fillStyle = "#e5dfd1";
       context.fillText(`SUM ${node.currentSum}`, left + nodeWidth * 0.5, board.top + 17);
       context.textAlign = "right";
-      context.fillStyle = "#ffd18a";
+      context.fillStyle = node.currentSum === node.targetSum ? "#a4c99d" : "#ffd18a";
       context.font = "500 12px 'DM Mono', monospace";
       context.fillText(`TARGET ${node.targetSum}`, left + nodeWidth - 9, board.top + 17);
 
@@ -321,10 +330,19 @@
 
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillStyle = "#b9b1a0";
     context.font = `500 ${column.labelFontSize}px 'DM Mono', monospace`;
     const columnState = gameState.columns[rod];
-    context.fillText(`${columnState.value}×${columnState.activationCount}=${columnState.currentSum}`, x, board.top + 37);
+    const badgeText = `${columnState.value}:${columnState.currentSum}/${columnState.targetSum}`;
+    const badgeWidth = context.measureText(badgeText).width + 8;
+    const balanced = columnState.isBalanced;
+    roundedRect(x - badgeWidth / 2, board.top + 31, badgeWidth, 12, 4);
+    context.fillStyle = balanced ? "#23372c" : "#3b2c20";
+    context.fill();
+    context.strokeStyle = balanced ? "#83b78b75" : "#d59b5375";
+    context.lineWidth = 0.7;
+    context.stroke();
+    context.fillStyle = balanced ? "#b8ddb4" : "#ffd18a";
+    context.fillText(badgeText, x, board.top + 37);
   }
 
   function drawCavern(width, height) {
@@ -587,7 +605,7 @@
     hintText.textContent = "←/→ select · ↑/↓ move";
     const nodeInstructions = gameState.nodes.map((node) => `${node.label} target ${node.targetSum}`).join(", ");
     const columnSums = gameState.columns.map((column, index) => (
-      `column ${index + 1}: value ${column.value}, ${column.activationCount} active, sum ${column.currentSum}`
+      `column ${index + 1}: current sum ${column.currentSum}, target sum ${column.targetSum}, ${column.isBalanced ? "balanced" : "needs adjustment"}`
     )).join("; ");
     canvas.setAttribute("aria-label", `Interactive abacus. ${nodeInstructions}. Column sums: ${columnSums}. Use left and right arrows to select a bead, then up or down to move it.`);
     progressFill.style.width = `${(gameState.remainingMoves / MAX_MOVES) * 100}%`;
