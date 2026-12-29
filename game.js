@@ -50,6 +50,8 @@
   const targetNumber = document.getElementById("target-number");
   const levelDescription = document.getElementById("level-description");
   const rodSummary = document.getElementById("rod-summary");
+  const columnFeedback = document.getElementById("column-feedback");
+  const incorrectColumns = document.getElementById("incorrect-columns");
   const conveyorReadout = document.getElementById("conveyor-readout");
   const conveyorDirection = document.getElementById("conveyor-direction");
   const conveyorCountdown = document.getElementById("conveyor-countdown");
@@ -244,8 +246,24 @@
   }
 
   function puzzleSolved() {
-    return gameState.columns.every((column) => column.isBalanced)
-      && gameState.nodes.every((node) => node.currentSum === node.targetSum);
+    const allColumnsBalanced = gameState.columns.every((column) => column.isBalanced);
+    const allNodesBalanced = gameState.nodes.every((node) => node.currentSum === node.targetSum);
+    return allColumnsBalanced && allNodesBalanced;
+  }
+
+  function updateColumnFeedback() {
+    if (puzzleIndex !== 1) {
+      columnFeedback.hidden = true;
+      return;
+    }
+
+    const incorrect = gameState.columns.flatMap((column, index) => (
+      column.isBalanced ? [] : [`C${index + 1} ${column.currentSum}/${column.targetSum}`]
+    ));
+    const balanced = incorrect.length === 0;
+    columnFeedback.hidden = false;
+    columnFeedback.classList.toggle("balanced", balanced);
+    incorrectColumns.textContent = balanced ? "ALL COLUMNS BALANCED" : incorrect.join(" · ");
   }
 
   function sizeCanvas() {
@@ -943,6 +961,7 @@
     updateTimerDisplay();
     updateConveyorDisplay();
     updateResinDisplay(false);
+    updateColumnFeedback();
     puzzleNumber.textContent = String(puzzleIndex + 1).padStart(2, "0");
     levelDescription.textContent = PUZZLES[puzzleIndex].instructions;
     rodSummary.textContent = `${gameState.columns.length} RODS · ${BEADS_PER_ROD} BEADS EACH`;
@@ -972,7 +991,7 @@
       gameState.finished = true;
       stopCountdown();
       if (puzzleIndex === 0) level1Completed = true;
-      updateStatus("Victory! Every node sum matches its target.", "success");
+      updateStatus("Victory! Every column and node target is balanced.", "success");
     } else if (gameState.remainingMoves === 0) {
       gameState.finished = true;
       stopCountdown();

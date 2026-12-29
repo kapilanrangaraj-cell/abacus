@@ -501,3 +501,20 @@ h1 { font-size: clamp(30px, 5vw, 46px); }
 @media (max-width: 560px) {
   .resin-readout { gap: 5px; font-size: 8px; letter-spacing: .2px; }
 }
+
+.column-feedback[hidden] { display: none !important; }
+.column-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 8px;
+  width: min(100%, 620px);
+  margin: 0 auto 4px;
+  color: #e5b778;
+  font: 8px "DM Mono", monospace;
+  letter-spacing: .3px;
+  text-align: center;
+}
+
+.column-feedback-label { color: #858980; }
+.column-feedback.balanced { color: var(--green); }
