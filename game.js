@@ -42,6 +42,10 @@
   const movesTotalElement = document.getElementById("moves-total");
   const timeLeftElement = document.getElementById("time-left");
   const pauseButton = document.getElementById("pause-button");
+  const titleScreen = document.getElementById("title-screen");
+  const gameShell = document.getElementById("game-shell");
+  const playButton = document.getElementById("play-button");
+  const continueButton = document.getElementById("continue-button");
   const progressFill = document.getElementById("progress-fill");
   const statusMessage = document.getElementById("status-message");
   const statusText = document.getElementById("status-text");
@@ -58,6 +62,8 @@
   let animationFrame = 0;
   let animationVersion = 0;
   let countdownInterval = 0;
+  let gameStarted = false;
+  let level1Completed = false;
 
   function createGameState(puzzle) {
     const state = {
@@ -679,21 +685,23 @@
       ? "linear-gradient(90deg, #a96142, #e9a47e)"
       : "linear-gradient(90deg, #b5782e, #edb45e)";
 
-    document.querySelectorAll(".challenge-tab").forEach((tab, index) => {
-      const selected = index === puzzleIndex;
-      tab.classList.toggle("active", selected);
-      tab.setAttribute("aria-pressed", String(selected));
-    });
-
     if (puzzleSolved()) {
       gameState.finished = true;
       stopCountdown();
+      if (puzzleIndex === 0) level1Completed = true;
       updateStatus("Victory! Every node sum matches its target.", "success");
     } else if (gameState.remainingMoves === 0) {
       gameState.finished = true;
       stopCountdown();
       updateStatus("Out of moves. You lose! Press Restart or R to try again.", "failed");
     }
+    document.querySelectorAll(".challenge-tab").forEach((tab, index) => {
+      const selected = index === puzzleIndex;
+      tab.classList.toggle("active", selected);
+      tab.setAttribute("aria-pressed", String(selected));
+      if (index === 1) tab.disabled = !level1Completed;
+    });
+    continueButton.hidden = !level1Completed || puzzleIndex !== 0;
     updatePauseButton();
     updateSelectionControls();
     draw();
@@ -841,6 +849,7 @@
 
   function handleRestartKeydown(event) {
     if (event.key.toLowerCase() !== "r" || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (!gameStarted || !titleScreen.hidden) return;
     if (document.getElementById("help-dialog").open) return;
     event.preventDefault();
     startPuzzle(puzzleIndex);
@@ -849,6 +858,13 @@
   document.querySelectorAll(".challenge-tab").forEach((tab) => {
     tab.addEventListener("click", () => startPuzzle(Number(tab.dataset.level)));
   });
+  playButton.addEventListener("click", () => {
+    gameStarted = true;
+    titleScreen.hidden = true;
+    gameShell.hidden = false;
+    startPuzzle(0);
+  });
+  continueButton.addEventListener("click", () => startPuzzle(1));
   pauseButton.addEventListener("click", togglePause);
   document.getElementById("restart-button").addEventListener("click", () => startPuzzle(puzzleIndex));
   moveUpButton.addEventListener("click", () => {
@@ -876,5 +892,4 @@
   updateStatus(PUZZLES[puzzleIndex].title);
   sizeCanvas();
   updateInterface();
-  startCountdown();
 })();

@@ -378,3 +378,79 @@ h1 { font-size: clamp(30px, 5vw, 46px); }
   .pause-button { padding: 4px 6px; font-size: 9px; }
   .time-count { font-size: 14px; }
 }
+
+.title-screen[hidden], .shell[hidden] { display: none !important; }
+.title-screen {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse at 50% 43%, #8c5a2326, transparent 48%),
+    radial-gradient(ellipse at 0% 50%, #252823 0, transparent 36%),
+    radial-gradient(ellipse at 100% 52%, #252823 0, transparent 36%),
+    #090d0e;
+}
+
+.title-content {
+  width: min(100%, 520px);
+  padding: clamp(32px, 8vw, 58px) 24px;
+  border: 1px solid #c18a4538;
+  border-radius: 12px;
+  background: #101311c9;
+  box-shadow: 0 24px 90px #0008, inset 0 1px #ffffff0a;
+  text-align: center;
+}
+
+.title-mark { margin: 0 auto 20px; }
+.title-content .eyebrow { margin-bottom: 12px; }
+.title-content h1 { font-size: clamp(42px, 9vw, 64px); }
+.title-description { margin: 14px 0 28px; color: #b0b2aa; font-size: 14px; }
+.play-button {
+  min-width: 154px;
+  padding: 12px 22px;
+  border: 1px solid #f0bf6a;
+  border-radius: 5px;
+  color: #171714;
+  background: linear-gradient(135deg, #f3c36f, #d99539);
+  box-shadow: 0 6px 24px #d9953926;
+  font-weight: 700;
+  cursor: pointer;
+  transition: .18s;
+}
+
+.play-button span { margin-left: 10px; font-size: 18px; }
+.play-button:hover { transform: translateY(-1px); box-shadow: 0 9px 28px #d9953940; }
+.play-button:focus-visible, .continue-button:focus-visible { outline: 2px solid #fff0bf; outline-offset: 3px; }
+.title-note { margin: 22px 0 0; color: #797d75; font: 9px "DM Mono", monospace; letter-spacing: 1.4px; }
+
+.continue-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid #638366;
+  border-radius: 4px;
+  color: #d7edce;
+  background: #23372c;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.continue-button:hover { border-color: #a4c99d; background: #2a4333; }
+.continue-button[hidden] { display: none !important; }
+.challenge-tab:disabled { color: #50534d; cursor: not-allowed; }
+.challenge-tab:disabled:hover { color: #50534d; }
+
+@media (max-width: 560px) {
+  .title-screen { padding: 16px; }
+  .title-content { padding: 36px 16px; }
+  .title-content h1 { font-size: clamp(38px, 11vw, 52px); }
+  .title-description { font-size: 12px; }
+  .continue-button { padding: 6px 7px; font-size: 10px; }
+}

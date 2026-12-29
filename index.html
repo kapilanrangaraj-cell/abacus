@@ -12,7 +12,18 @@
   <script src="game.js" defer></script>
 </head>
 <body>
-  <main class="shell">
+  <section class="title-screen" id="title-screen" aria-labelledby="title-screen-name">
+    <div class="title-content">
+      <span class="brand-mark title-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <p class="eyebrow">A QUIET PUZZLE IN THE AMBER CAVERN</p>
+      <h1 id="title-screen-name">Amber <em>Abacus</em></h1>
+      <p class="title-description">Slide the beads. Balance both nodes. Beat the ledger.</p>
+      <button class="play-button" id="play-button" type="button">Play <span aria-hidden="true">→</span></button>
+      <p class="title-note">LEVEL 01 · TWO NODES · 90 SECONDS</p>
+    </div>
+  </section>
+
+  <main class="shell" id="game-shell" hidden>
     <header class="topbar">
       <a class="brand" href="#" aria-label="Amber Abacus home">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -34,7 +45,7 @@
           <span class="tiny-label">CHALLENGE</span>
           <div class="challenge-tabs" role="group" aria-label="Choose challenge">
             <button class="challenge-tab active" type="button" data-level="0" aria-pressed="true">01</button>
-            <button class="challenge-tab" type="button" data-level="1" aria-pressed="false">02</button>
+            <button class="challenge-tab" type="button" data-level="1" aria-pressed="false" disabled>02</button>
             <button class="challenge-tab" type="button" data-level="2" aria-pressed="false">03</button>
           </div>
         </div>
@@ -42,6 +53,9 @@
           <button class="pause-button" id="pause-button" type="button" aria-pressed="false">Pause</button>
           <button class="reset-button" id="restart-button" type="button" aria-keyshortcuts="R" title="Restart challenge (R)">
             <span aria-hidden="true">↻</span> Restart
+          </button>
+          <button class="continue-button" id="continue-button" type="button" aria-label="Continue to level 2" hidden>
+            Continue <span aria-hidden="true">→</span>
           </button>
         </div>
       </div>
@@ -104,6 +118,7 @@
       <p>Click a bead to select it, then use the Up or Down controls to move it. With the abacus focused, use Left and Right to select a column and Up or Down to move the bead.</p>
       <p>Only the bead nearest the bar can cross next. The beads stay in adjacent track slots, so they cannot pass one another or slide off the rail.</p>
       <p>Balance the columns before the 90-second ledger runs out. Use Pause to stop the timer and bead controls; resume when ready. Running out of time or moves ends the challenge.</p>
+      <p>Win Level 01 to unlock Continue to Level 02.</p>
       <p>Press <strong>R</strong> or choose <strong>Restart</strong> to begin the current challenge again.</p>
       <p class="help-footnote">Column badges show value:current sum/target sum. Green means balanced; amber means adjust the beads. Challenge 01 splits 15 into Node A (3) and Node B (12); move the 1-bead and 4-bead down once each.</p>
       <button class="got-it-button">Got it</button>
