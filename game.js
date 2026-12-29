@@ -14,15 +14,22 @@
         { label: "NODE A", targetSum: 3, columnIndices: [0, 1] },
         { label: "NODE B", targetSum: 12, columnIndices: [2, 3, 4] }
       ],
+      instructions: "Click a bead, then slide it down. Balance Node A (3) and Node B (12) before time runs out.",
       title: "Slide 1 down for Node A (3), then 4 down for Node B (12)."
     },
     {
       timeLimitSeconds: 90,
-      targetSum: 25,
-      startCounts: [2, 0, 1, 0, 1],
-      targetCounts: [1, 2, 1, 0, 1],
-      nodes: [{ label: "NODE A", targetSum: 25, columnIndices: [0, 1, 2, 3, 4] }],
-      title: "Find the quiet path to twenty-five."
+      columnValues: [1, 2, 4, 8, 16, 32, 64],
+      targetSum: 47,
+      startCounts: [0, 1, 0, 1, 1, 0, 0],
+      targetCounts: [1, 1, 1, 1, 0, 1, 0],
+      nodes: [
+        { label: "NODE A", targetSum: 3, columnIndices: [0, 1] },
+        { label: "NODE B", targetSum: 12, columnIndices: [2, 3] },
+        { label: "NODE C", targetSum: 32, columnIndices: [4, 5, 6] }
+      ],
+      instructions: "Move between three nodes. Balance target sums 3, 12, and 32 before time runs out.",
+      title: "Balance Node A (3), Node B (12), and Node C (32)."
     },
     {
       timeLimitSeconds: 90,
@@ -30,6 +37,7 @@
       startCounts: [0, 1, 1, 0, 0],
       targetCounts: [2, 0, 1, 1, 1],
       nodes: [{ label: "NODE A", targetSum: 30, columnIndices: [0, 1, 2, 3, 4] }],
+      instructions: "Slide the beads along five rods to reach 30 before time runs out.",
       title: "Every little slide adds up."
     }
   ];
@@ -38,6 +46,8 @@
   const context = canvas.getContext("2d");
   const currentNumber = document.getElementById("current-number");
   const targetNumber = document.getElementById("target-number");
+  const levelDescription = document.getElementById("level-description");
+  const rodSummary = document.getElementById("rod-summary");
   const movesLeftElement = document.getElementById("moves-left");
   const movesTotalElement = document.getElementById("moves-total");
   const timeLeftElement = document.getElementById("time-left");
@@ -66,6 +76,7 @@
   let level1Completed = false;
 
   function createGameState(puzzle) {
+    const columnValues = puzzle.columnValues || COLUMN_VALUES;
     const state = {
       targetSum: puzzle.targetSum,
       totalSum: 0,
@@ -75,7 +86,7 @@
       finished: false,
       isPaused: false,
       isAnimating: false,
-      columns: COLUMN_VALUES.map((value, index) => {
+      columns: columnValues.map((value, index) => {
         const activationCount = puzzle.startCounts[index];
         return {
           value,
@@ -275,14 +286,22 @@
   }
 
   function drawNodeAbacus(board) {
+    const compactHeader = gameState.nodes.length > 2;
     const nodeGap = gameState.nodes.length > 1
       ? Math.max(10, Math.min(18, board.width * 0.025))
       : 0;
-    const nodeWidth = (board.width - nodeGap * (gameState.nodes.length - 1)) / gameState.nodes.length;
+    const availableWidth = board.width - nodeGap * (gameState.nodes.length - 1);
+    const totalColumns = gameState.nodes.reduce((total, node) => total + node.columnIndices.length, 0);
+    const nodeWidths = gameState.nodes.map((node) => compactHeader
+      ? availableWidth * node.columnIndices.length / totalColumns
+      : availableWidth / gameState.nodes.length);
     const columns = [];
+    let nodeOffset = 0;
 
     gameState.nodes.forEach((node, nodeIndex) => {
-      const left = board.left + nodeIndex * (nodeWidth + nodeGap);
+      const nodeWidth = nodeWidths[nodeIndex];
+      const left = board.left + nodeOffset;
+      nodeOffset += nodeWidth + nodeGap;
       roundedRect(left, board.top, nodeWidth, board.height, 9);
       context.fillStyle = "#171b19ed";
       context.fill();
@@ -291,22 +310,36 @@
       context.stroke();
 
       context.textBaseline = "middle";
-      context.textAlign = "left";
-      context.fillStyle = "#d8d1c1";
-      context.font = "500 10px 'DM Mono', monospace";
-      context.fillText(node.label, left + 9, board.top + 17);
-      context.textAlign = "center";
-      context.fillStyle = "#e5dfd1";
-      context.fillText(`SUM ${node.currentSum}`, left + nodeWidth * 0.5, board.top + 17);
-      context.textAlign = "right";
-      context.fillStyle = node.currentSum === node.targetSum ? "#a4c99d" : "#ffd18a";
-      context.font = "500 12px 'DM Mono', monospace";
-      context.fillText(`TARGET ${node.targetSum}`, left + nodeWidth - 9, board.top + 17);
+      if (compactHeader) {
+        context.font = "500 7px 'DM Mono', monospace";
+        context.textAlign = "left";
+        context.fillStyle = "#d8d1c1";
+        context.fillText(node.label, left + 7, board.top + 12);
+        context.textAlign = "right";
+        context.fillStyle = "#e5dfd1";
+        context.fillText(`SUM ${node.currentSum}`, left + nodeWidth - 7, board.top + 12);
+        context.textAlign = "center";
+        context.fillStyle = node.currentSum === node.targetSum ? "#a4c99d" : "#ffd18a";
+        context.font = "500 8px 'DM Mono', monospace";
+        context.fillText(`TARGET ${node.targetSum}`, left + nodeWidth * 0.5, board.top + 24);
+      } else {
+        context.textAlign = "left";
+        context.fillStyle = "#d8d1c1";
+        context.font = "500 10px 'DM Mono', monospace";
+        context.fillText(node.label, left + 9, board.top + 17);
+        context.textAlign = "center";
+        context.fillStyle = "#e5dfd1";
+        context.fillText(`SUM ${node.currentSum}`, left + nodeWidth * 0.5, board.top + 17);
+        context.textAlign = "right";
+        context.fillStyle = node.currentSum === node.targetSum ? "#a4c99d" : "#ffd18a";
+        context.font = "500 12px 'DM Mono', monospace";
+        context.fillText(`TARGET ${node.targetSum}`, left + nodeWidth - 9, board.top + 17);
+      }
 
       context.strokeStyle = "#ffffff20";
       context.beginPath();
-      context.moveTo(left + 8, board.top + 29);
-      context.lineTo(left + nodeWidth - 8, board.top + 29);
+      context.moveTo(left + 8, board.top + (compactHeader ? 32 : 29));
+      context.lineTo(left + nodeWidth - 8, board.top + (compactHeader ? 32 : 29));
       context.stroke();
 
       const count = node.columnIndices.length;
@@ -329,7 +362,10 @@
       node.columnIndices.forEach((rod, position) => {
         const x = left + columnGap * (position + 0.5) + 10;
         const labelFontSize = Math.max(7, Math.min(10, columnGap / 5));
-        const column = { center: x, beamY, beadRadius, beadHeight, rowGap, lowerY, verticalScale, labelFontSize };
+        const badgeFontSize = compactHeader
+          ? Math.max(5.5, Math.min(7, columnGap / 4.8))
+          : labelFontSize;
+        const column = { center: x, beamY, beadRadius, beadHeight, rowGap, lowerY, verticalScale, labelFontSize, badgeFontSize };
         columns[rod] = column;
         drawRod(x, rod, column, board);
       });
@@ -343,7 +379,7 @@
     rodGradient.addColorStop(0, "#5e4327");
     rodGradient.addColorStop(0.5, "#c39250");
     rodGradient.addColorStop(1, "#503a25");
-    const rodTop = board.top + 38;
+    const rodTop = board.top + (gameState.nodes.length > 2 ? 40 : 38);
     const rodBottom = board.top + board.height - 4;
     roundedRect(x - 2, rodTop, 4, rodBottom - rodTop, 2);
     context.fillStyle = rodGradient;
@@ -368,10 +404,10 @@
 
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.font = `500 ${column.labelFontSize}px 'DM Mono', monospace`;
+    context.font = `500 ${column.badgeFontSize}px 'DM Mono', monospace`;
     const columnState = gameState.columns[rod];
     const badgeText = `${columnState.value}:${columnState.currentSum}/${columnState.targetSum}`;
-    const badgeWidth = context.measureText(badgeText).width + 8;
+    const badgeWidth = context.measureText(badgeText).width + (gameState.nodes.length > 2 ? 2 : 8);
     const balanced = columnState.isBalanced;
     roundedRect(x - badgeWidth / 2, board.top + 31, badgeWidth, 12, 4);
     context.fillStyle = balanced ? "#23372c" : "#3b2c20";
@@ -674,6 +710,8 @@
     movesTotalElement.textContent = String(MAX_MOVES);
     updateTimerDisplay();
     puzzleNumber.textContent = String(puzzleIndex + 1).padStart(2, "0");
+    levelDescription.textContent = PUZZLES[puzzleIndex].instructions;
+    rodSummary.textContent = `${gameState.columns.length} RODS · ${BEADS_PER_ROD} BEADS EACH`;
     hintText.textContent = "←/→ select · ↑/↓ move";
     const nodeInstructions = gameState.nodes.map((node) => `${node.label} target ${node.targetSum}`).join(", ");
     const columnSums = gameState.columns.map((column, index) => (

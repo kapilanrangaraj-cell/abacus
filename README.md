@@ -20,3 +20,7 @@ it, keeping counters in adjacent track positions. Use **Restart** or press
 challenge has a 90-second ledger countdown; **Pause** freezes the countdown and
 bead controls, and **Resume** continues with the remaining time. A victory or
 loss message appears when the challenge ends.
+
+Level 02 expands the board to seven columns across three nodes, with targets
+of 3, 12, and 32. Use Left/Right to navigate between rods and nodes, then
+Up/Down to slide beads while keeping the full board in view.
