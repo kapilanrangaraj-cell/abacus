@@ -1,13 +1,31 @@
 (() => {
   "use strict";
 
-  const ROD_VALUES = [1, 2, 4, 8, 16];
+  const COLUMN_VALUES = [1, 2, 4, 8, 16];
   const BEADS_PER_ROD = 4;
   const MAX_MOVES = 6;
   const PUZZLES = [
-    { target: 13, start: [0, 1, 0, 1, 0], title: "A calm mind counts clearly." },
-    { target: 25, start: [2, 0, 1, 0, 1], title: "Find the quiet path to twenty-five." },
-    { target: 30, start: [0, 1, 1, 0, 0], title: "Every little slide adds up." }
+    {
+      targetSum: 13,
+      startCounts: [0, 1, 0, 1, 0],
+      nodes: [
+        { label: "NODE A", targetSum: 5, columnIndices: [0, 1, 2] },
+        { label: "NODE B", targetSum: 8, columnIndices: [3, 4] }
+      ],
+      title: "A calm mind counts clearly."
+    },
+    {
+      targetSum: 25,
+      startCounts: [2, 0, 1, 0, 1],
+      nodes: [{ label: "NODE A", targetSum: 25, columnIndices: [0, 1, 2, 3, 4] }],
+      title: "Find the quiet path to twenty-five."
+    },
+    {
+      targetSum: 30,
+      startCounts: [0, 1, 1, 0, 0],
+      nodes: [{ label: "NODE A", targetSum: 30, columnIndices: [0, 1, 2, 3, 4] }],
+      title: "Every little slide adds up."
+    }
   ];
 
   const canvas = document.getElementById("abacus");
@@ -26,25 +44,62 @@
   const moveDownButton = document.getElementById("move-down");
 
   let puzzleIndex = 0;
-  let counts = PUZZLES[0].start.slice();
-  let movesLeft = MAX_MOVES;
-  let finished = false;
+  let gameState = createGameState(PUZZLES[0]);
   let selectedBead = null;
   let layout = null;
 
-  function total() {
-    return counts.reduce((sum, count, index) => sum + count * ROD_VALUES[index], 0);
+  function createGameState(puzzle) {
+    const state = {
+      targetSum: puzzle.targetSum,
+      totalSum: 0,
+      remainingMoves: MAX_MOVES,
+      finished: false,
+      columns: COLUMN_VALUES.map((value, index) => {
+        const activationCount = puzzle.startCounts[index];
+        return {
+          value,
+          activationCount,
+          beads: Array.from({ length: BEADS_PER_ROD }, (_, position) => ({
+            index: position,
+            position: position < activationCount ? "lower" : "upper"
+          }))
+        };
+      }),
+      nodes: puzzle.nodes.map((node) => ({
+        label: node.label,
+        targetSum: node.targetSum,
+        columnIndices: node.columnIndices.slice(),
+        currentSum: 0
+      }))
+    };
+    refreshSums(state);
+    return state;
   }
 
-  function nodeTotal(start, end) {
-    return counts.slice(start, end).reduce((sum, count, offset) => sum + count * ROD_VALUES[start + offset], 0);
+  function refreshSums(state) {
+    state.totalSum = state.columns.reduce(
+      (sum, column) => sum + column.activationCount * column.value,
+      0
+    );
+    state.nodes.forEach((node) => {
+      node.currentSum = node.columnIndices.reduce((sum, index) => {
+        const column = state.columns[index];
+        return sum + column.activationCount * column.value;
+      }, 0);
+    });
+  }
+
+  function setActivationCount(columnIndex, activationCount) {
+    const column = gameState.columns[columnIndex];
+    column.activationCount = Math.max(0, Math.min(BEADS_PER_ROD, activationCount));
+    column.beads.forEach((bead) => {
+      bead.position = bead.index < column.activationCount ? "lower" : "upper";
+    });
+    refreshSums(gameState);
   }
 
   function puzzleSolved() {
-    if (puzzleIndex === 0) {
-      return nodeTotal(0, 3) === 5 && nodeTotal(3, 5) === 8;
-    }
-    return total() === PUZZLES[puzzleIndex].target;
+    return gameState.nodes.every((node) => node.currentSum === node.targetSum);
   }
 
   function sizeCanvas() {
@@ -76,23 +131,18 @@
     const boardCenterY = height < 350 ? height * 0.535 : height * 0.575;
     const boardTop = boardCenterY - boardHeight / 2;
     const board = { left: boardLeft, top: boardTop, width: boardWidth, height: boardHeight };
-    layout.board = puzzleIndex === 0
-      ? drawTwoNodeAbacus(board)
-      : drawSingleAbacus(board);
+    layout.board = drawNodeAbacus(board);
   }
 
-  function drawTwoNodeAbacus(board) {
-    const nodeGap = Math.max(10, Math.min(18, board.width * 0.025));
-    const nodeWidth = (board.width - nodeGap) / 2;
-    const nodes = [
-      { label: "NODE A", target: 5, start: 0, end: 3 },
-      { label: "NODE B", target: 8, start: 3, end: 5 }
-    ];
+  function drawNodeAbacus(board) {
+    const nodeGap = gameState.nodes.length > 1
+      ? Math.max(10, Math.min(18, board.width * 0.025))
+      : 0;
+    const nodeWidth = (board.width - nodeGap * (gameState.nodes.length - 1)) / gameState.nodes.length;
     const columns = [];
 
-    nodes.forEach((node, nodeIndex) => {
+    gameState.nodes.forEach((node, nodeIndex) => {
       const left = board.left + nodeIndex * (nodeWidth + nodeGap);
-      const current = nodeTotal(node.start, node.end);
       roundedRect(left, board.top, nodeWidth, board.height, 9);
       context.fillStyle = "#171b19ed";
       context.fill();
@@ -107,11 +157,11 @@
       context.fillText(node.label, left + 9, board.top + 17);
       context.textAlign = "center";
       context.fillStyle = "#e5dfd1";
-      context.fillText(`SUM ${current}`, left + nodeWidth * 0.5, board.top + 17);
+      context.fillText(`SUM ${node.currentSum}`, left + nodeWidth * 0.5, board.top + 17);
       context.textAlign = "right";
       context.fillStyle = "#ffd18a";
       context.font = "500 12px 'DM Mono', monospace";
-      context.fillText(`TARGET ${node.target}`, left + nodeWidth - 9, board.top + 17);
+      context.fillText(`TARGET ${node.targetSum}`, left + nodeWidth - 9, board.top + 17);
 
       context.strokeStyle = "#ffffff20";
       context.beginPath();
@@ -119,7 +169,7 @@
       context.lineTo(left + nodeWidth - 8, board.top + 29);
       context.stroke();
 
-      const count = node.end - node.start;
+      const count = node.columnIndices.length;
       const columnGap = (nodeWidth - 20) / count;
       const beamY = board.top + board.height * 0.65;
       const verticalScale = Math.min(1, board.height / 205);
@@ -136,77 +186,33 @@
       context.fillStyle = rail;
       context.fill();
 
-      for (let rod = node.start; rod < node.end; rod++) {
-        const x = left + columnGap * (rod - node.start + 0.5) + 10;
+      node.columnIndices.forEach((rod, position) => {
+        const x = left + columnGap * (position + 0.5) + 10;
         const column = { center: x, beamY, beadRadius, beadHeight, rowGap, lowerY, verticalScale };
         columns[rod] = column;
-        drawRod(x, rod, column, board, true);
-      }
+        drawRod(x, rod, column, board);
+      });
     });
 
     return columns;
   }
 
-  function drawSingleAbacus(board) {
-    const side = Math.max(20, board.width * 0.065);
-    const gap = (board.width - side * 2) / 5;
-    const beamY = board.top + board.height * 0.48;
-    const verticalScale = Math.min(1, board.height / 205);
-    const beadRadius = Math.min(13, gap * 0.25);
-    const beadHeight = Math.min(19, beadRadius * 1.46) * verticalScale;
-    const rowGap = Math.min(22 * verticalScale, beadHeight + 4 * verticalScale);
-    const lowerY = beamY + 12 * verticalScale;
-
-    const frame = context.createLinearGradient(0, board.top, 0, board.top + board.height);
-    frame.addColorStop(0, "#27251f");
-    frame.addColorStop(0.5, "#171918");
-    frame.addColorStop(1, "#252119");
-    roundedRect(board.left, board.top, board.width, board.height, 12);
-    context.save();
-    context.shadowColor = "#000000b5";
-    context.shadowBlur = 30;
-    context.shadowOffsetY = 12;
-    context.fillStyle = frame;
-    context.fill();
-    context.restore();
-    context.strokeStyle = "#bd8a4c80";
-    context.lineWidth = 1;
-    context.stroke();
-
-    const rail = context.createLinearGradient(0, beamY - 5, 0, beamY + 7);
-    rail.addColorStop(0, "#b98a4f");
-    rail.addColorStop(0.5, "#745633");
-    rail.addColorStop(1, "#342a20");
-    roundedRect(board.left + 12, beamY - 5, board.width - 24, 12, 3);
-    context.fillStyle = rail;
-    context.fill();
-
-    const columns = [];
-    for (let rod = 0; rod < ROD_VALUES.length; rod++) {
-      const x = board.left + side + gap * (rod + 0.5);
-      const column = { center: x, beamY, beadRadius, beadHeight, rowGap, lowerY, verticalScale };
-      columns[rod] = column;
-      drawRod(x, rod, column, board, false);
-    }
-    return columns;
-  }
-
-  function drawRod(x, rod, column, board, showValueAbove) {
+  function drawRod(x, rod, column, board) {
     const rodGradient = context.createLinearGradient(x - 2, 0, x + 2, 0);
     rodGradient.addColorStop(0, "#5e4327");
     rodGradient.addColorStop(0.5, "#c39250");
     rodGradient.addColorStop(1, "#503a25");
-    const rodTop = showValueAbove ? board.top + 38 : board.top + 12;
-    const rodBottom = showValueAbove ? board.top + board.height - 4 : board.top + board.height - 52;
+    const rodTop = board.top + 38;
+    const rodBottom = board.top + board.height - 4;
     roundedRect(x - 2, rodTop, 4, rodBottom - rodTop, 2);
     context.fillStyle = rodGradient;
     context.fill();
 
     for (let bead = 0; bead < BEADS_PER_ROD; bead++) {
-      const active = bead < counts[rod];
+      const active = gameState.columns[rod].beads[bead].position === "lower";
       const y = active
         ? column.lowerY + bead * column.rowGap
-        : column.beamY - 16 * column.verticalScale - (bead - counts[rod]) * column.rowGap;
+        : column.beamY - 16 * column.verticalScale - (bead - gameState.columns[rod].activationCount) * column.rowGap;
       drawBead(x, y, column.beadRadius, column.beadHeight, active);
       if (selectedBead && selectedBead.rod === rod && selectedBead.bead === bead) {
         context.beginPath();
@@ -224,7 +230,7 @@
     context.textBaseline = "middle";
     context.fillStyle = "#b9b1a0";
     context.font = "500 11px 'DM Mono', monospace";
-    context.fillText(String(ROD_VALUES[rod]), x, showValueAbove ? board.top + 37 : board.top + board.height - 8);
+    context.fillText(String(gameState.columns[rod].value), x, board.top + 37);
   }
 
   function drawCavern(width, height) {
@@ -469,27 +475,26 @@
     }
 
     const rod = selectedBead.rod;
-    const nodeName = puzzleIndex === 0 ? (rod < 3 ? "Node A" : "Node B") : `Rod ${rod + 1}`;
-    selectionLabel.textContent = `Selected ${nodeName} · ${ROD_VALUES[rod]}`;
-    const isActive = selectedBead.bead < counts[rod];
-    moveUpButton.disabled = finished || !isActive;
-    moveDownButton.disabled = finished || isActive;
+    const column = gameState.columns[rod];
+    const node = gameState.nodes.find((entry) => entry.columnIndices.includes(rod));
+    const nodeLabel = node ? node.label : `COLUMN ${rod + 1}`;
+    selectionLabel.textContent = `Selected ${nodeLabel} · ${column.value}`;
+    const isActive = column.beads[selectedBead.bead].position === "lower";
+    moveUpButton.disabled = gameState.finished || !isActive;
+    moveDownButton.disabled = gameState.finished || isActive;
   }
 
   function updateInterface() {
-    const number = total();
-    const puzzle = PUZZLES[puzzleIndex];
-    currentNumber.textContent = String(number);
-    targetNumber.textContent = String(puzzle.target);
-    movesLeftElement.textContent = String(movesLeft);
+    currentNumber.textContent = String(gameState.totalSum);
+    targetNumber.textContent = String(gameState.targetSum);
+    movesLeftElement.textContent = String(gameState.remainingMoves);
     movesTotalElement.textContent = String(MAX_MOVES);
     puzzleNumber.textContent = String(puzzleIndex + 1).padStart(2, "0");
     hintText.textContent = "←/→ select · ↑/↓ move";
-    canvas.setAttribute("aria-label", puzzleIndex === 0
-      ? "Two-node abacus. Match Node A target 5 and Node B target 8. Use left and right arrows to select a bead, then up or down to move it."
-      : "Interactive abacus. Use left and right arrows to select a bead, then up or down to move it.");
-    progressFill.style.width = `${(movesLeft / MAX_MOVES) * 100}%`;
-    progressFill.style.background = movesLeft <= 2
+    const nodeInstructions = gameState.nodes.map((node) => `${node.label} target ${node.targetSum}`).join(", ");
+    canvas.setAttribute("aria-label", `Interactive abacus. ${nodeInstructions}. Use left and right arrows to select a bead, then up or down to move it.`);
+    progressFill.style.width = `${(gameState.remainingMoves / MAX_MOVES) * 100}%`;
+    progressFill.style.background = gameState.remainingMoves <= 2
       ? "linear-gradient(90deg, #a96142, #e9a47e)"
       : "linear-gradient(90deg, #b5782e, #edb45e)";
 
@@ -500,10 +505,10 @@
     });
 
     if (puzzleSolved()) {
-      finished = true;
+      gameState.finished = true;
       updateStatus("Beautifully balanced. Choose another challenge.", "success");
-    } else if (movesLeft === 0) {
-      finished = true;
+    } else if (gameState.remainingMoves === 0) {
+      gameState.finished = true;
       updateStatus("Out of moves. Reset and give it another go.", "failed");
     }
     updateSelectionControls();
@@ -512,16 +517,14 @@
 
   function startPuzzle(index) {
     puzzleIndex = index;
-    counts = PUZZLES[index].start.slice();
-    movesLeft = MAX_MOVES;
-    finished = false;
+    gameState = createGameState(PUZZLES[index]);
     selectedBead = null;
     updateStatus(PUZZLES[index].title);
     updateInterface();
   }
 
   function selectBead(event) {
-    if (!layout || !layout.board) return;
+    if (gameState.finished || !layout || !layout.board) return;
     const bounds = canvas.getBoundingClientRect();
     const x = (event.clientX - bounds.left) * (layout.width / bounds.width);
     const y = (event.clientY - bounds.top) * (layout.height / bounds.height);
@@ -542,10 +545,10 @@
     let clickedBead = -1;
     let beadDistance = Infinity;
     for (let bead = 0; bead < BEADS_PER_ROD; bead++) {
-      const isActive = bead < counts[rod];
+      const isActive = gameState.columns[rod].beads[bead].position === "lower";
       const beadY = isActive
         ? column.lowerY + bead * column.rowGap
-        : column.beamY - 16 * column.verticalScale - (bead - counts[rod]) * column.rowGap;
+        : column.beamY - 16 * column.verticalScale - (bead - gameState.columns[rod].activationCount) * column.rowGap;
       const distance = Math.hypot(x - column.center, y - beadY);
       if (distance < beadDistance && distance <= Math.max(column.beadRadius, column.beadHeight / 2) + 10) {
         beadDistance = distance;
@@ -561,29 +564,31 @@
   }
 
   function moveSelected(direction) {
-    if (finished || !selectedBead) return;
+    if (gameState.finished || !selectedBead) return;
 
     const { rod, bead } = selectedBead;
-    const isActive = bead < counts[rod];
+    const column = gameState.columns[rod];
+    const isActive = column.beads[bead].position === "lower";
     if (direction === "up" && isActive) {
-      counts[rod] = bead;
+      setActivationCount(rod, bead);
     } else if (direction === "down" && !isActive) {
-      counts[rod] = bead + 1;
+      setActivationCount(rod, bead + 1);
     } else {
       return;
     }
 
-    movesLeft--;
+    gameState.remainingMoves--;
     updateInterface();
   }
 
   function navigateSelection(direction) {
     if (!selectedBead) {
-      const rod = direction === "left" ? ROD_VALUES.length - 1 : 0;
-      selectedBead = { rod, bead: counts[rod] > 0 ? counts[rod] - 1 : 0 };
+      const rod = direction === "left" ? gameState.columns.length - 1 : 0;
+      const activationCount = gameState.columns[rod].activationCount;
+      selectedBead = { rod, bead: activationCount > 0 ? activationCount - 1 : 0 };
     } else {
       const offset = direction === "left" ? -1 : 1;
-      const rod = Math.max(0, Math.min(ROD_VALUES.length - 1, selectedBead.rod + offset));
+      const rod = Math.max(0, Math.min(gameState.columns.length - 1, selectedBead.rod + offset));
       selectedBead = { rod, bead: selectedBead.bead };
     }
     updateSelectionControls();
@@ -602,7 +607,7 @@
       if (!selectedBead) {
         navigateSelection("right");
       } else {
-        moveSelected(selectedBead.bead < counts[selectedBead.rod] ? "up" : "down");
+        moveSelected(gameState.columns[selectedBead.rod].beads[selectedBead.bead].position === "lower" ? "up" : "down");
       }
     } else if (event.key === "Escape" && selectedBead) {
       event.preventDefault();
