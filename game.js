@@ -6,6 +6,7 @@
   const MAX_MOVES = 6;
   const PUZZLES = [
     {
+      timeLimitSeconds: 90,
       targetSum: 13,
       startCounts: [0, 1, 0, 1, 0],
       targetCounts: [1, 2, 0, 1, 0],
@@ -16,6 +17,7 @@
       title: "A calm mind counts clearly."
     },
     {
+      timeLimitSeconds: 90,
       targetSum: 25,
       startCounts: [2, 0, 1, 0, 1],
       targetCounts: [1, 2, 1, 0, 1],
@@ -23,6 +25,7 @@
       title: "Find the quiet path to twenty-five."
     },
     {
+      timeLimitSeconds: 90,
       targetSum: 30,
       startCounts: [0, 1, 1, 0, 0],
       targetCounts: [2, 0, 1, 1, 1],
@@ -37,6 +40,8 @@
   const targetNumber = document.getElementById("target-number");
   const movesLeftElement = document.getElementById("moves-left");
   const movesTotalElement = document.getElementById("moves-total");
+  const timeLeftElement = document.getElementById("time-left");
+  const pauseButton = document.getElementById("pause-button");
   const progressFill = document.getElementById("progress-fill");
   const statusMessage = document.getElementById("status-message");
   const statusText = document.getElementById("status-text");
@@ -52,13 +57,17 @@
   let layout = null;
   let animationFrame = 0;
   let animationVersion = 0;
+  let countdownInterval = 0;
 
   function createGameState(puzzle) {
     const state = {
       targetSum: puzzle.targetSum,
       totalSum: 0,
       remainingMoves: MAX_MOVES,
+      remainingTimeMs: puzzle.timeLimitSeconds * 1000,
+      lastTimerUpdateAt: performance.now(),
       finished: false,
+      isPaused: false,
       isAnimating: false,
       columns: COLUMN_VALUES.map((value, index) => {
         const activationCount = puzzle.startCounts[index];
@@ -243,6 +252,20 @@
     const boardTop = boardCenterY - boardHeight / 2;
     const board = { left: boardLeft, top: boardTop, width: boardWidth, height: boardHeight };
     layout.board = drawNodeAbacus(board);
+    if (gameState.isPaused) drawPauseOverlay(width, height);
+  }
+
+  function drawPauseOverlay(width, height) {
+    context.fillStyle = "#080a09b8";
+    context.fillRect(0, 0, width, height);
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = "#f0d7a7";
+    context.font = "600 20px 'DM Sans', sans-serif";
+    context.fillText("PAUSED", width / 2, height / 2 - 8);
+    context.fillStyle = "#d2c4ac";
+    context.font = "11px 'DM Mono', monospace";
+    context.fillText("LEDGER STOPPED · PRESS RESUME", width / 2, height / 2 + 17);
   }
 
   function drawNodeAbacus(board) {
@@ -602,9 +625,77 @@
     const nodeLabel = node ? node.label : `COLUMN ${rod + 1}`;
     selectionLabel.textContent = `Selected ${nodeLabel} · ${column.value}`;
     selectionLabel.title = `${column.beads[selectedBead.bead].position.track} track, slot ${column.beads[selectedBead.bead].position.slot + 1} of ${BEADS_PER_ROD}`;
-    const disabled = gameState.finished || gameState.isAnimating;
+    const disabled = gameState.finished || gameState.isPaused || gameState.isAnimating;
     moveUpButton.disabled = disabled;
     moveDownButton.disabled = disabled;
+  }
+
+  function updateTimerDisplay() {
+    const totalSeconds = Math.ceil(gameState.remainingTimeMs / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    const display = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    if (timeLeftElement.textContent !== display) timeLeftElement.textContent = display;
+    timeLeftElement.classList.toggle("low-time", totalSeconds <= 20);
+    timeLeftElement.classList.toggle("paused", gameState.isPaused);
+  }
+
+  function stopCountdown() {
+    if (countdownInterval) window.clearInterval(countdownInterval);
+    countdownInterval = 0;
+  }
+
+  function tickCountdown() {
+    if (gameState.finished || gameState.isPaused) return;
+    const now = performance.now();
+    gameState.remainingTimeMs = Math.max(
+      0,
+      gameState.remainingTimeMs - (now - gameState.lastTimerUpdateAt)
+    );
+    gameState.lastTimerUpdateAt = now;
+    updateTimerDisplay();
+    if (gameState.remainingTimeMs === 0) {
+      gameState.finished = true;
+      stopCountdown();
+      updateStatus("Ledger time expired. Reset and try the challenge again.", "failed");
+      updatePauseButton();
+      updateSelectionControls();
+      draw();
+    }
+  }
+
+  function startCountdown() {
+    stopCountdown();
+    if (gameState.finished || gameState.isPaused) return;
+    gameState.lastTimerUpdateAt = performance.now();
+    updateTimerDisplay();
+    countdownInterval = window.setInterval(tickCountdown, 200);
+  }
+
+  function updatePauseButton() {
+    pauseButton.textContent = gameState.isPaused ? "Resume" : "Pause";
+    pauseButton.setAttribute("aria-pressed", String(gameState.isPaused));
+    pauseButton.disabled = gameState.finished;
+  }
+
+  function togglePause() {
+    if (gameState.finished) return;
+    if (gameState.isPaused) {
+      gameState.isPaused = false;
+      gameState.lastTimerUpdateAt = performance.now();
+      updateStatus("Resumed. The ledger is running.");
+      startCountdown();
+    } else {
+      tickCountdown();
+      if (gameState.finished) return;
+      gameState.isPaused = true;
+      stopCountdown();
+      updateStatus("Paused. The ledger countdown has stopped.");
+    }
+    updateTimerDisplay();
+    updatePauseButton();
+    updateSelectionControls();
+    draw();
   }
 
   function updateInterface() {
@@ -612,6 +703,7 @@
     targetNumber.textContent = String(gameState.targetSum);
     movesLeftElement.textContent = String(gameState.remainingMoves);
     movesTotalElement.textContent = String(MAX_MOVES);
+    updateTimerDisplay();
     puzzleNumber.textContent = String(puzzleIndex + 1).padStart(2, "0");
     hintText.textContent = "←/→ select · ↑/↓ move";
     const nodeInstructions = gameState.nodes.map((node) => `${node.label} target ${node.targetSum}`).join(", ");
@@ -632,16 +724,20 @@
 
     if (puzzleSolved()) {
       gameState.finished = true;
+      stopCountdown();
       updateStatus("Beautifully balanced. Choose another challenge.", "success");
     } else if (gameState.remainingMoves === 0) {
       gameState.finished = true;
+      stopCountdown();
       updateStatus("Out of moves. Reset and give it another go.", "failed");
     }
+    updatePauseButton();
     updateSelectionControls();
     draw();
   }
 
   function startPuzzle(index) {
+    stopCountdown();
     animationVersion++;
     if (animationFrame) cancelAnimationFrame(animationFrame);
     animationFrame = 0;
@@ -650,10 +746,11 @@
     selectedBead = null;
     updateStatus(PUZZLES[index].title);
     updateInterface();
+    startCountdown();
   }
 
   function selectBead(event) {
-    if (gameState.finished || !layout || !layout.board) return;
+    if (gameState.finished || gameState.isPaused || !layout || !layout.board) return;
     const bounds = canvas.getBoundingClientRect();
     const x = (event.clientX - bounds.left) * (layout.width / bounds.width);
     const y = (event.clientY - bounds.top) * (layout.height / bounds.height);
@@ -695,6 +792,10 @@
 
   function moveSelected(direction) {
     if (gameState.finished) return;
+    if (gameState.isPaused) {
+      showMoveHint("Resume the puzzle before moving beads.");
+      return;
+    }
     if (gameState.isAnimating) {
       showMoveHint("Wait for the bead to finish sliding.");
       return;
@@ -733,6 +834,7 @@
   }
 
   function navigateSelection(direction) {
+    if (gameState.finished || gameState.isPaused) return;
     if (!selectedBead) {
       const rod = direction === "left" ? gameState.columns.length - 1 : 0;
       const activationCount = gameState.columns[rod].activationCount;
@@ -747,6 +849,12 @@
   }
 
   function handleCanvasKeydown(event) {
+    if (gameState.isPaused) {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", " ", "Escape"].includes(event.key)) {
+        event.preventDefault();
+      }
+      return;
+    }
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
       navigateSelection(event.key === "ArrowLeft" ? "left" : "right");
@@ -771,6 +879,7 @@
   document.querySelectorAll(".challenge-tab").forEach((tab) => {
     tab.addEventListener("click", () => startPuzzle(Number(tab.dataset.level)));
   });
+  pauseButton.addEventListener("click", togglePause);
   document.getElementById("reset-button").addEventListener("click", () => startPuzzle(puzzleIndex));
   moveUpButton.addEventListener("click", () => {
     moveSelected("up");
@@ -795,4 +904,5 @@
   window.addEventListener("resize", sizeCanvas);
   sizeCanvas();
   updateInterface();
+  startCountdown();
 })();

@@ -38,9 +38,12 @@
             <button class="challenge-tab" type="button" data-level="2" aria-pressed="false">03</button>
           </div>
         </div>
-        <button class="reset-button" id="reset-button" type="button">
-          <span aria-hidden="true">↻</span> Reset
-        </button>
+        <div class="toolbar-actions">
+          <button class="pause-button" id="pause-button" type="button" aria-pressed="false">Pause</button>
+          <button class="reset-button" id="reset-button" type="button">
+            <span aria-hidden="true">↻</span> Reset
+          </button>
+        </div>
       </div>
 
       <div class="score-row">
@@ -55,6 +58,10 @@
         <div class="moves-block">
           <span class="tiny-label">MOVES LEFT</span>
           <div class="moves-count"><span id="moves-left">6</span><span class="moves-divider">/</span><span id="moves-total">6</span></div>
+        </div>
+        <div class="time-block">
+          <span class="tiny-label">TIME LEFT</span>
+          <div class="time-count" id="time-left" aria-live="off">01:30</div>
         </div>
       </div>
 
@@ -96,6 +103,7 @@
       <p>Each rod is worth the number beneath it. Beads below the crossbar count; beads above it don’t.</p>
       <p>Click a bead to select it, then use the Up or Down controls to move it. With the abacus focused, use Left and Right to select a column and Up or Down to move the bead.</p>
       <p>Only the bead nearest the bar can cross next. The beads stay in adjacent track slots, so they cannot pass one another or slide off the rail.</p>
+      <p>Balance the columns before the 90-second ledger runs out. Use Pause to stop the timer and bead controls; resume when ready. Running out of time or moves ends the challenge.</p>
       <p class="help-footnote">Column badges show value:current sum/target sum. Green means balanced; amber means adjust the beads. Challenge 01 splits 13 into Node A (5) and Node B (8).</p>
       <button class="got-it-button">Got it</button>
     </form>
