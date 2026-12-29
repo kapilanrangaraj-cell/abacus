@@ -20,6 +20,7 @@
   const statusMessage = document.getElementById("status-message");
   const statusText = document.getElementById("status-text");
   const puzzleNumber = document.getElementById("puzzle-number");
+  const hintText = document.getElementById("hint-text");
 
   let puzzleIndex = 0;
   let counts = PUZZLES[0].start.slice();
@@ -29,6 +30,17 @@
 
   function total() {
     return counts.reduce((sum, count, index) => sum + count * ROD_VALUES[index], 0);
+  }
+
+  function nodeTotal(start, end) {
+    return counts.slice(start, end).reduce((sum, count, offset) => sum + count * ROD_VALUES[start + offset], 0);
+  }
+
+  function puzzleSolved() {
+    if (puzzleIndex === 0) {
+      return nodeTotal(0, 3) === 5 && nodeTotal(3, 5) === 8;
+    }
+    return total() === PUZZLES[puzzleIndex].target;
   }
 
   function sizeCanvas() {
@@ -59,21 +71,93 @@
     const boardLeft = (width - boardWidth) / 2;
     const boardCenterY = height < 350 ? height * 0.535 : height * 0.575;
     const boardTop = boardCenterY - boardHeight / 2;
-    const verticalScale = Math.min(1, boardHeight / 205);
-    const side = Math.max(20, boardWidth * 0.065);
-    const usableWidth = boardWidth - side * 2;
-    const gap = usableWidth / 5;
-    const beamY = boardTop + boardHeight * 0.48;
+    const board = { left: boardLeft, top: boardTop, width: boardWidth, height: boardHeight };
+    layout.board = puzzleIndex === 0
+      ? drawTwoNodeAbacus(board)
+      : drawSingleAbacus(board);
+  }
+
+  function drawTwoNodeAbacus(board) {
+    const nodeGap = Math.max(10, Math.min(18, board.width * 0.025));
+    const nodeWidth = (board.width - nodeGap) / 2;
+    const nodes = [
+      { label: "NODE A", target: 5, start: 0, end: 3 },
+      { label: "NODE B", target: 8, start: 3, end: 5 }
+    ];
+    const columns = [];
+
+    nodes.forEach((node, nodeIndex) => {
+      const left = board.left + nodeIndex * (nodeWidth + nodeGap);
+      const current = nodeTotal(node.start, node.end);
+      roundedRect(left, board.top, nodeWidth, board.height, 9);
+      context.fillStyle = "#171b19ed";
+      context.fill();
+      context.strokeStyle = "#c18a456b";
+      context.lineWidth = 1;
+      context.stroke();
+
+      context.textBaseline = "middle";
+      context.textAlign = "left";
+      context.fillStyle = "#d8d1c1";
+      context.font = "500 10px 'DM Mono', monospace";
+      context.fillText(node.label, left + 9, board.top + 17);
+      context.textAlign = "center";
+      context.fillStyle = "#e5dfd1";
+      context.fillText(`SUM ${current}`, left + nodeWidth * 0.5, board.top + 17);
+      context.textAlign = "right";
+      context.fillStyle = "#ffd18a";
+      context.font = "500 12px 'DM Mono', monospace";
+      context.fillText(`TARGET ${node.target}`, left + nodeWidth - 9, board.top + 17);
+
+      context.strokeStyle = "#ffffff20";
+      context.beginPath();
+      context.moveTo(left + 8, board.top + 29);
+      context.lineTo(left + nodeWidth - 8, board.top + 29);
+      context.stroke();
+
+      const count = node.end - node.start;
+      const columnGap = (nodeWidth - 20) / count;
+      const beamY = board.top + board.height * 0.65;
+      const verticalScale = Math.min(1, board.height / 205);
+      const beadRadius = Math.min(12, columnGap * 0.25);
+      const beadHeight = Math.min(18, beadRadius * 1.45) * verticalScale;
+      const rowGap = Math.min(16 * verticalScale, beadHeight + 3 * verticalScale);
+      const lowerY = beamY + 12 * verticalScale;
+
+      const rail = context.createLinearGradient(0, beamY - 4, 0, beamY + 7);
+      rail.addColorStop(0, "#b98a4f");
+      rail.addColorStop(0.5, "#745633");
+      rail.addColorStop(1, "#342a20");
+      roundedRect(left + 7, beamY - 4, nodeWidth - 14, 10, 3);
+      context.fillStyle = rail;
+      context.fill();
+
+      for (let rod = node.start; rod < node.end; rod++) {
+        const x = left + columnGap * (rod - node.start + 0.5) + 10;
+        const column = { center: x, beamY, beadRadius, beadHeight, rowGap, lowerY, verticalScale };
+        columns[rod] = column;
+        drawRod(x, rod, column, board, true);
+      }
+    });
+
+    return columns;
+  }
+
+  function drawSingleAbacus(board) {
+    const side = Math.max(20, board.width * 0.065);
+    const gap = (board.width - side * 2) / 5;
+    const beamY = board.top + board.height * 0.48;
+    const verticalScale = Math.min(1, board.height / 205);
     const beadRadius = Math.min(13, gap * 0.25);
     const beadHeight = Math.min(19, beadRadius * 1.46) * verticalScale;
     const rowGap = Math.min(22 * verticalScale, beadHeight + 4 * verticalScale);
     const lowerY = beamY + 12 * verticalScale;
 
-    const frame = context.createLinearGradient(0, boardTop, 0, boardTop + boardHeight);
+    const frame = context.createLinearGradient(0, board.top, 0, board.top + board.height);
     frame.addColorStop(0, "#27251f");
     frame.addColorStop(0.5, "#171918");
     frame.addColorStop(1, "#252119");
-    roundedRect(boardLeft, boardTop, boardWidth, boardHeight, 12);
+    roundedRect(board.left, board.top, board.width, board.height, 12);
     context.save();
     context.shadowColor = "#000000b5";
     context.shadowBlur = 30;
@@ -85,44 +169,48 @@
     context.lineWidth = 1;
     context.stroke();
 
-    const topRail = context.createLinearGradient(0, beamY - 5, 0, beamY + 7);
-    topRail.addColorStop(0, "#b98a4f");
-    topRail.addColorStop(0.5, "#745633");
-    topRail.addColorStop(1, "#342a20");
-    roundedRect(boardLeft + 12, beamY - 5, boardWidth - 24, 12, 3);
-    context.fillStyle = topRail;
+    const rail = context.createLinearGradient(0, beamY - 5, 0, beamY + 7);
+    rail.addColorStop(0, "#b98a4f");
+    rail.addColorStop(0.5, "#745633");
+    rail.addColorStop(1, "#342a20");
+    roundedRect(board.left + 12, beamY - 5, board.width - 24, 12, 3);
+    context.fillStyle = rail;
     context.fill();
 
-    const centers = [];
-    for (let rod = 0; rod < 5; rod++) {
-      const x = boardLeft + side + gap * (rod + 0.5);
-      centers.push(x);
+    const columns = [];
+    for (let rod = 0; rod < ROD_VALUES.length; rod++) {
+      const x = board.left + side + gap * (rod + 0.5);
+      const column = { center: x, beamY, beadRadius, beadHeight, rowGap, lowerY, verticalScale };
+      columns[rod] = column;
+      drawRod(x, rod, column, board, false);
+    }
+    return columns;
+  }
 
-      const rodGradient = context.createLinearGradient(x - 2, 0, x + 2, 0);
-      rodGradient.addColorStop(0, "#5e4327");
-      rodGradient.addColorStop(0.5, "#c39250");
-      rodGradient.addColorStop(1, "#503a25");
-      roundedRect(x - 2, boardTop + 12, 4, boardHeight - 52, 2);
-      context.fillStyle = rodGradient;
-      context.fill();
+  function drawRod(x, rod, column, board, showValueAbove) {
+    const rodGradient = context.createLinearGradient(x - 2, 0, x + 2, 0);
+    rodGradient.addColorStop(0, "#5e4327");
+    rodGradient.addColorStop(0.5, "#c39250");
+    rodGradient.addColorStop(1, "#503a25");
+    const rodTop = showValueAbove ? board.top + 38 : board.top + 12;
+    const rodBottom = showValueAbove ? board.top + board.height - 4 : board.top + board.height - 52;
+    roundedRect(x - 2, rodTop, 4, rodBottom - rodTop, 2);
+    context.fillStyle = rodGradient;
+    context.fill();
 
-      for (let bead = 0; bead < BEADS_PER_ROD; bead++) {
-        const active = bead < counts[rod];
-        const y = active
-          ? lowerY + bead * rowGap
-          : beamY - 16 * verticalScale - (bead - counts[rod]) * rowGap;
-        drawBead(x, y, beadRadius, beadHeight, active);
-      }
-
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillStyle = "#b9b1a0";
-      context.font = "500 11px 'DM Mono', monospace";
-      context.fillText(String(ROD_VALUES[rod]), x, boardTop + boardHeight - 8);
+    for (let bead = 0; bead < BEADS_PER_ROD; bead++) {
+      const active = bead < counts[rod];
+      const y = active
+        ? column.lowerY + bead * column.rowGap
+        : column.beamY - 16 * column.verticalScale - (bead - counts[rod]) * column.rowGap;
+      drawBead(x, y, column.beadRadius, column.beadHeight, active);
     }
 
-    // Keep rod centers and bead geometry together for precise mouse/touch hit testing.
-    layout.board = { centers, beamY, beadRadius, beadHeight, rowGap, lowerY, verticalScale };
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = "#b9b1a0";
+    context.font = "500 11px 'DM Mono', monospace";
+    context.fillText(String(ROD_VALUES[rod]), x, showValueAbove ? board.top + 37 : board.top + board.height - 8);
   }
 
   function drawCavern(width, height) {
@@ -366,6 +454,12 @@
     movesLeftElement.textContent = String(movesLeft);
     movesTotalElement.textContent = String(MAX_MOVES);
     puzzleNumber.textContent = String(puzzleIndex + 1).padStart(2, "0");
+    hintText.textContent = puzzleIndex === 0
+      ? "Match Node A: 5 and Node B: 8"
+      : "Tap a bead to slide it across the beam";
+    canvas.setAttribute("aria-label", puzzleIndex === 0
+      ? "Two-node abacus. Match Node A target 5 and Node B target 8 by clicking beads."
+      : "Interactive abacus. Click a bead to slide it across the beam.");
     progressFill.style.width = `${(movesLeft / MAX_MOVES) * 100}%`;
     progressFill.style.background = movesLeft <= 2
       ? "linear-gradient(90deg, #a96142, #e9a47e)"
@@ -377,7 +471,7 @@
       tab.setAttribute("aria-pressed", String(selected));
     });
 
-    if (number === puzzle.target) {
+    if (puzzleSolved()) {
       finished = true;
       updateStatus("Beautifully balanced. Choose another challenge.", "success");
     } else if (movesLeft === 0) {
@@ -401,28 +495,29 @@
     const bounds = canvas.getBoundingClientRect();
     const x = (event.clientX - bounds.left) * (layout.width / bounds.width);
     const y = (event.clientY - bounds.top) * (layout.height / bounds.height);
-    const { centers, beamY, beadRadius, beadHeight, rowGap, lowerY, verticalScale } = layout.board;
+    const columns = layout.board;
     let rod = -1;
     let bestDistance = Infinity;
 
-    centers.forEach((center, index) => {
-      const distance = Math.abs(x - center);
-      if (distance < bestDistance && distance < beadRadius + 10) {
+    columns.forEach((column, index) => {
+      const distance = Math.abs(x - column.center);
+      if (distance < bestDistance && distance < column.beadRadius + 10) {
         rod = index;
         bestDistance = distance;
       }
     });
     if (rod < 0) return;
 
+    const column = columns[rod];
     let clickedBead = -1;
     let beadDistance = Infinity;
     for (let bead = 0; bead < BEADS_PER_ROD; bead++) {
       const isActive = bead < counts[rod];
       const beadY = isActive
-        ? lowerY + bead * rowGap
-        : beamY - 16 * verticalScale - (bead - counts[rod]) * rowGap;
-      const distance = Math.hypot(x - centers[rod], y - beadY);
-      if (distance < beadDistance && distance <= Math.max(beadRadius, beadHeight / 2) + 10) {
+        ? column.lowerY + bead * column.rowGap
+        : column.beamY - 16 * column.verticalScale - (bead - counts[rod]) * column.rowGap;
+      const distance = Math.hypot(x - column.center, y - beadY);
+      if (distance < beadDistance && distance <= Math.max(column.beadRadius, column.beadHeight / 2) + 10) {
         beadDistance = distance;
         clickedBead = bead;
       }
