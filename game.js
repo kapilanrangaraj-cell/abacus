@@ -71,7 +71,9 @@
           isBalanced: false,
           beads: Array.from({ length: BEADS_PER_ROD }, (_, position) => ({
             index: position,
-            position: position < activationCount ? "lower" : "upper",
+            position: position < activationCount
+              ? { track: "lower", slot: activationCount - position - 1 }
+              : { track: "upper", slot: position - activationCount },
             visualY: null,
             animation: null
           }))
@@ -109,7 +111,9 @@
     const column = gameState.columns[columnIndex];
     column.activationCount = Math.max(0, Math.min(BEADS_PER_ROD, activationCount));
     column.beads.forEach((bead) => {
-      bead.position = bead.index < column.activationCount ? "lower" : "upper";
+      bead.position = bead.index < column.activationCount
+        ? { track: "lower", slot: column.activationCount - bead.index - 1 }
+        : { track: "upper", slot: bead.index - column.activationCount };
     });
     refreshSums(gameState);
   }
@@ -117,9 +121,14 @@
   function getTargetBeadY(rod, beadIndex, columnLayout) {
     const column = gameState.columns[rod];
     const bead = column.beads[beadIndex];
-    return bead.position === "lower"
-      ? columnLayout.lowerY + beadIndex * columnLayout.rowGap
-      : columnLayout.beamY - 16 * columnLayout.verticalScale - (beadIndex - column.activationCount) * columnLayout.rowGap;
+    return bead.position.track === "lower"
+      ? columnLayout.lowerY + bead.position.slot * columnLayout.rowGap
+      : columnLayout.beamY - 16 * columnLayout.verticalScale - bead.position.slot * columnLayout.rowGap;
+  }
+
+  function getAllowedMoveDirection(bead) {
+    if (bead.position.slot !== 0) return null;
+    return bead.position.track === "upper" ? "down" : "up";
   }
 
   function getDisplayedBeadY(bead, targetY) {
@@ -313,7 +322,7 @@
 
     for (let bead = 0; bead < BEADS_PER_ROD; bead++) {
       const beadState = gameState.columns[rod].beads[bead];
-      const active = beadState.position === "lower";
+      const active = beadState.position.track === "lower";
       const y = getDisplayedBeadY(beadState, getTargetBeadY(rod, bead, column));
       drawBead(x, y, column.beadRadius, column.beadHeight, active);
       if (selectedBead && selectedBead.rod === rod && selectedBead.bead === bead) {
@@ -579,6 +588,7 @@
   }
 
   function updateSelectionControls() {
+    hintText.textContent = "←/→ select · ↑/↓ move";
     if (!selectedBead) {
       selectionLabel.textContent = "No bead selected";
       moveUpButton.disabled = true;
@@ -591,9 +601,10 @@
     const node = gameState.nodes.find((entry) => entry.columnIndices.includes(rod));
     const nodeLabel = node ? node.label : `COLUMN ${rod + 1}`;
     selectionLabel.textContent = `Selected ${nodeLabel} · ${column.value}`;
-    const isActive = column.beads[selectedBead.bead].position === "lower";
-    moveUpButton.disabled = gameState.finished || gameState.isAnimating || !isActive;
-    moveDownButton.disabled = gameState.finished || gameState.isAnimating || isActive;
+    selectionLabel.title = `${column.beads[selectedBead.bead].position.track} track, slot ${column.beads[selectedBead.bead].position.slot + 1} of ${BEADS_PER_ROD}`;
+    const disabled = gameState.finished || gameState.isAnimating;
+    moveUpButton.disabled = disabled;
+    moveDownButton.disabled = disabled;
   }
 
   function updateInterface() {
@@ -607,7 +618,7 @@
     const columnSums = gameState.columns.map((column, index) => (
       `column ${index + 1}: current sum ${column.currentSum}, target sum ${column.targetSum}, ${column.isBalanced ? "balanced" : "needs adjustment"}`
     )).join("; ");
-    canvas.setAttribute("aria-label", `Interactive abacus. ${nodeInstructions}. Column sums: ${columnSums}. Use left and right arrows to select a bead, then up or down to move it.`);
+    canvas.setAttribute("aria-label", `Interactive abacus. ${nodeInstructions}. Column sums: ${columnSums}. Each track has four slots; only the bead nearest the bar can cross. Use left and right arrows to select a bead, then up or down to move it.`);
     progressFill.style.width = `${(gameState.remainingMoves / MAX_MOVES) * 100}%`;
     progressFill.style.background = gameState.remainingMoves <= 2
       ? "linear-gradient(90deg, #a96142, #e9a47e)"
@@ -678,25 +689,47 @@
     selectedBead = { rod, bead: clickedBead };
     canvas.focus({ preventScroll: true });
     updateSelectionControls();
+    updateStatus(PUZZLES[puzzleIndex].title);
     draw();
   }
 
   function moveSelected(direction) {
-    if (gameState.finished || gameState.isAnimating || !selectedBead) return;
-
-    const { rod, bead } = selectedBead;
-    const column = gameState.columns[rod];
-    const isActive = column.beads[bead].position === "lower";
-    if (direction === "up" && isActive) {
-      animateActivationChange(rod, bead);
-    } else if (direction === "down" && !isActive) {
-      animateActivationChange(rod, bead + 1);
-    } else {
+    if (gameState.finished) return;
+    if (gameState.isAnimating) {
+      showMoveHint("Wait for the bead to finish sliding.");
+      return;
+    }
+    if (!selectedBead) {
+      showMoveHint("Select a bead first.");
       return;
     }
 
+    const { rod, bead } = selectedBead;
+    const column = gameState.columns[rod];
+    const position = column.beads[bead].position;
+    const allowedDirection = getAllowedMoveDirection(column.beads[bead]);
+    if (allowedDirection !== direction) {
+      if (!allowedDirection) {
+        showMoveHint("Move the bead nearest the bar first.");
+      } else {
+        showMoveHint(position.track === "upper"
+          ? "This bead is above the bar; move it down."
+          : "This bead is below the bar; move it up.");
+      }
+      return;
+    }
+
+    animateActivationChange(rod, direction === "up"
+      ? column.activationCount - 1
+      : column.activationCount + 1);
     gameState.remainingMoves--;
+    updateStatus("Bead moved to the next track position.");
     updateInterface();
+  }
+
+  function showMoveHint(message) {
+    hintText.textContent = message;
+    updateStatus(message);
   }
 
   function navigateSelection(direction) {
@@ -725,7 +758,7 @@
       if (!selectedBead) {
         navigateSelection("right");
       } else {
-        moveSelected(gameState.columns[selectedBead.rod].beads[selectedBead.bead].position === "lower" ? "up" : "down");
+        moveSelected(gameState.columns[selectedBead.rod].beads[selectedBead.bead].position.track === "lower" ? "up" : "down");
       }
     } else if (event.key === "Escape" && selectedBead) {
       event.preventDefault();
