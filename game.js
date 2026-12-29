@@ -620,7 +620,7 @@
     if (gameState.remainingTimeMs === 0) {
       gameState.finished = true;
       stopCountdown();
-      updateStatus("Ledger time expired. Reset and try the challenge again.", "failed");
+      updateStatus("Time is up. You lose! Press Restart or R to try again.", "failed");
       updatePauseButton();
       updateSelectionControls();
       draw();
@@ -688,11 +688,11 @@
     if (puzzleSolved()) {
       gameState.finished = true;
       stopCountdown();
-      updateStatus("Beautifully balanced. Choose another challenge.", "success");
+      updateStatus("Victory! Every node sum matches its target.", "success");
     } else if (gameState.remainingMoves === 0) {
       gameState.finished = true;
       stopCountdown();
-      updateStatus("Out of moves. Reset and give it another go.", "failed");
+      updateStatus("Out of moves. You lose! Press Restart or R to try again.", "failed");
     }
     updatePauseButton();
     updateSelectionControls();
@@ -839,11 +839,18 @@
     }
   }
 
+  function handleRestartKeydown(event) {
+    if (event.key.toLowerCase() !== "r" || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (document.getElementById("help-dialog").open) return;
+    event.preventDefault();
+    startPuzzle(puzzleIndex);
+  }
+
   document.querySelectorAll(".challenge-tab").forEach((tab) => {
     tab.addEventListener("click", () => startPuzzle(Number(tab.dataset.level)));
   });
   pauseButton.addEventListener("click", togglePause);
-  document.getElementById("reset-button").addEventListener("click", () => startPuzzle(puzzleIndex));
+  document.getElementById("restart-button").addEventListener("click", () => startPuzzle(puzzleIndex));
   moveUpButton.addEventListener("click", () => {
     moveSelected("up");
     canvas.focus({ preventScroll: true });
@@ -864,6 +871,7 @@
     }
   });
   canvas.addEventListener("keydown", handleCanvasKeydown);
+  window.addEventListener("keydown", handleRestartKeydown);
   window.addEventListener("resize", sizeCanvas);
   updateStatus(PUZZLES[puzzleIndex].title);
   sizeCanvas();

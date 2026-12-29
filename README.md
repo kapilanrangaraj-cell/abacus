@@ -14,7 +14,8 @@ Focus the abacus to use **Left/Right** to select a bead and **Up/Down** to move
 it. Each column displays its value, current sum, and target sum; green marks a
 match and amber marks a column to adjust. Match each column and node target
 before using all of your moves. Only the bead nearest the bar can move across
-it, keeping counters in adjacent track positions. Use **Reset** to restart a
-challenge. Each challenge has a 90-second ledger countdown; **Pause** freezes
-the countdown and bead controls, and **Resume** continues with the remaining
-time. Running out of time or moves ends the challenge.
+it, keeping counters in adjacent track positions. Use **Restart** or press
+**R** to restart the current challenge instantly. Each
+challenge has a 90-second ledger countdown; **Pause** freezes the countdown and
+bead controls, and **Resume** continues with the remaining time. A victory or
+loss message appears when the challenge ends.
