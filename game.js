@@ -47,6 +47,8 @@
   let gameState = createGameState(PUZZLES[0]);
   let selectedBead = null;
   let layout = null;
+  let animationFrame = 0;
+  let animationVersion = 0;
 
   function createGameState(puzzle) {
     const state = {
@@ -54,6 +56,7 @@
       totalSum: 0,
       remainingMoves: MAX_MOVES,
       finished: false,
+      isAnimating: false,
       columns: COLUMN_VALUES.map((value, index) => {
         const activationCount = puzzle.startCounts[index];
         return {
@@ -61,7 +64,9 @@
           activationCount,
           beads: Array.from({ length: BEADS_PER_ROD }, (_, position) => ({
             index: position,
-            position: position < activationCount ? "lower" : "upper"
+            position: position < activationCount ? "lower" : "upper",
+            visualY: null,
+            animation: null
           }))
         };
       }),
@@ -98,11 +103,95 @@
     refreshSums(gameState);
   }
 
+  function getTargetBeadY(rod, beadIndex, columnLayout) {
+    const column = gameState.columns[rod];
+    const bead = column.beads[beadIndex];
+    return bead.position === "lower"
+      ? columnLayout.lowerY + beadIndex * columnLayout.rowGap
+      : columnLayout.beamY - 16 * columnLayout.verticalScale - (beadIndex - column.activationCount) * columnLayout.rowGap;
+  }
+
+  function getDisplayedBeadY(bead, targetY) {
+    if (!bead.animation) {
+      if (bead.visualY === null) bead.visualY = targetY;
+      return bead.visualY;
+    }
+
+    const progress = Math.min(1, (performance.now() - bead.animation.startedAt) / bead.animation.duration);
+    const easedProgress = progress * progress * (3 - 2 * progress);
+    bead.visualY = bead.animation.fromY + (bead.animation.toY - bead.animation.fromY) * easedProgress;
+    if (progress === 1) {
+      bead.visualY = bead.animation.toY;
+      bead.animation = null;
+    }
+    return bead.visualY;
+  }
+
+  function animateActivationChange(rod, activationCount) {
+    if (!layout || !layout.board) {
+      setActivationCount(rod, activationCount);
+      return;
+    }
+
+    const startingPositions = gameState.columns.map((column, columnIndex) => (
+      column.beads.map((bead, beadIndex) => getDisplayedBeadY(bead, getTargetBeadY(columnIndex, beadIndex, layout.board[columnIndex])))
+    ));
+    setActivationCount(rod, activationCount);
+
+    const startedAt = performance.now();
+    let hasMovement = false;
+    gameState.columns.forEach((column, columnIndex) => {
+      column.beads.forEach((bead, beadIndex) => {
+        const fromY = startingPositions[columnIndex][beadIndex];
+        const toY = getTargetBeadY(columnIndex, beadIndex, layout.board[columnIndex]);
+        bead.visualY = fromY;
+        if (Math.abs(toY - fromY) > 0.5) {
+          bead.animation = { fromY, toY, startedAt, duration: 280 };
+          hasMovement = true;
+        } else {
+          bead.animation = null;
+          bead.visualY = toY;
+        }
+      });
+    });
+
+    gameState.isAnimating = hasMovement;
+    if (!hasMovement) return;
+
+    const version = ++animationVersion;
+    animationFrame = requestAnimationFrame(() => animateBeadPositions(version));
+  }
+
+  function animateBeadPositions(version) {
+    if (version !== animationVersion) return;
+
+    draw();
+    const hasMovement = gameState.columns.some((column) => column.beads.some((bead) => bead.animation));
+    if (hasMovement) {
+      animationFrame = requestAnimationFrame(() => animateBeadPositions(version));
+      return;
+    }
+
+    animationFrame = 0;
+    gameState.isAnimating = false;
+    updateSelectionControls();
+  }
+
   function puzzleSolved() {
     return gameState.nodes.every((node) => node.currentSum === node.targetSum);
   }
 
   function sizeCanvas() {
+    animationVersion++;
+    if (animationFrame) cancelAnimationFrame(animationFrame);
+    animationFrame = 0;
+    gameState.isAnimating = false;
+    gameState.columns.forEach((column) => {
+      column.beads.forEach((bead) => {
+        bead.animation = null;
+        bead.visualY = null;
+      });
+    });
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     const width = window.innerWidth;
     const height = window.innerHeight;
@@ -111,6 +200,7 @@
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     layout = { width, height, pixelRatio };
     draw();
+    updateSelectionControls();
   }
 
   function roundedRect(x, y, width, height, radius) {
@@ -209,10 +299,9 @@
     context.fill();
 
     for (let bead = 0; bead < BEADS_PER_ROD; bead++) {
-      const active = gameState.columns[rod].beads[bead].position === "lower";
-      const y = active
-        ? column.lowerY + bead * column.rowGap
-        : column.beamY - 16 * column.verticalScale - (bead - gameState.columns[rod].activationCount) * column.rowGap;
+      const beadState = gameState.columns[rod].beads[bead];
+      const active = beadState.position === "lower";
+      const y = getDisplayedBeadY(beadState, getTargetBeadY(rod, bead, column));
       drawBead(x, y, column.beadRadius, column.beadHeight, active);
       if (selectedBead && selectedBead.rod === rod && selectedBead.bead === bead) {
         context.beginPath();
@@ -480,8 +569,8 @@
     const nodeLabel = node ? node.label : `COLUMN ${rod + 1}`;
     selectionLabel.textContent = `Selected ${nodeLabel} · ${column.value}`;
     const isActive = column.beads[selectedBead.bead].position === "lower";
-    moveUpButton.disabled = gameState.finished || !isActive;
-    moveDownButton.disabled = gameState.finished || isActive;
+    moveUpButton.disabled = gameState.finished || gameState.isAnimating || !isActive;
+    moveDownButton.disabled = gameState.finished || gameState.isAnimating || isActive;
   }
 
   function updateInterface() {
@@ -516,6 +605,9 @@
   }
 
   function startPuzzle(index) {
+    animationVersion++;
+    if (animationFrame) cancelAnimationFrame(animationFrame);
+    animationFrame = 0;
     puzzleIndex = index;
     gameState = createGameState(PUZZLES[index]);
     selectedBead = null;
@@ -545,10 +637,10 @@
     let clickedBead = -1;
     let beadDistance = Infinity;
     for (let bead = 0; bead < BEADS_PER_ROD; bead++) {
-      const isActive = gameState.columns[rod].beads[bead].position === "lower";
-      const beadY = isActive
-        ? column.lowerY + bead * column.rowGap
-        : column.beamY - 16 * column.verticalScale - (bead - gameState.columns[rod].activationCount) * column.rowGap;
+      const beadY = getDisplayedBeadY(
+        gameState.columns[rod].beads[bead],
+        getTargetBeadY(rod, bead, column)
+      );
       const distance = Math.hypot(x - column.center, y - beadY);
       if (distance < beadDistance && distance <= Math.max(column.beadRadius, column.beadHeight / 2) + 10) {
         beadDistance = distance;
@@ -564,15 +656,15 @@
   }
 
   function moveSelected(direction) {
-    if (gameState.finished || !selectedBead) return;
+    if (gameState.finished || gameState.isAnimating || !selectedBead) return;
 
     const { rod, bead } = selectedBead;
     const column = gameState.columns[rod];
     const isActive = column.beads[bead].position === "lower";
     if (direction === "up" && isActive) {
-      setActivationCount(rod, bead);
+      animateActivationChange(rod, bead);
     } else if (direction === "down" && !isActive) {
-      setActivationCount(rod, bead + 1);
+      animateActivationChange(rod, bead + 1);
     } else {
       return;
     }
@@ -621,8 +713,14 @@
     tab.addEventListener("click", () => startPuzzle(Number(tab.dataset.level)));
   });
   document.getElementById("reset-button").addEventListener("click", () => startPuzzle(puzzleIndex));
-  moveUpButton.addEventListener("click", () => moveSelected("up"));
-  moveDownButton.addEventListener("click", () => moveSelected("down"));
+  moveUpButton.addEventListener("click", () => {
+    moveSelected("up");
+    canvas.focus({ preventScroll: true });
+  });
+  moveDownButton.addEventListener("click", () => {
+    moveSelected("down");
+    canvas.focus({ preventScroll: true });
+  });
   document.getElementById("how-button").addEventListener("click", () => {
     document.getElementById("help-dialog").showModal();
   });
