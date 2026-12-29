@@ -30,7 +30,7 @@
       ],
       conveyor: { initialDirection: "right", reverseEvery: 3 },
       resinHazard: { warningSeconds: 3, blockedSeconds: 2, routeNodeIndices: [0, 1, 2] },
-      instructions: "Move between nodes. Resin warns for 3 seconds, then blocks bead moves there for 2 seconds.",
+      instructions: "Travel A ↔ B ↔ C with Left/Right. Match all targets; use Up/Down to slide beads.",
       title: "Balance Node A (3), Node B (12), and Node C (32)."
     },
     {
@@ -310,7 +310,9 @@
   function drawNodeAbacus(board) {
     const compactHeader = gameState.nodes.length > 2;
     const nodeGap = gameState.nodes.length > 1
-      ? Math.max(10, Math.min(18, board.width * 0.025))
+      ? compactHeader
+        ? Math.max(18, Math.min(26, board.width * 0.035))
+        : Math.max(10, Math.min(18, board.width * 0.025))
       : 0;
     const availableWidth = board.width - nodeGap * (gameState.nodes.length - 1);
     const totalColumns = gameState.nodes.reduce((total, node) => total + node.columnIndices.length, 0);
@@ -327,8 +329,11 @@
       roundedRect(left, board.top, nodeWidth, board.height, 9);
       context.fillStyle = "#171b19ed";
       context.fill();
-      context.strokeStyle = "#c18a456b";
-      context.lineWidth = 1;
+      const selectedNode = gameState.resinHazard
+        && selectedBead
+        && node.columnIndices.includes(selectedBead.rod);
+      context.strokeStyle = selectedNode ? "#f3c36f" : "#c18a456b";
+      context.lineWidth = selectedNode ? 1.6 : 1;
       context.stroke();
 
       context.textBaseline = "middle";
@@ -396,6 +401,15 @@
       }
       if (gameState.resinHazard && getHazardNodeIndex() === nodeIndex) {
         drawResinHazard(left, nodeWidth, board, gameState.resinHazard);
+      }
+      if (compactHeader && nodeIndex < gameState.nodes.length - 1) {
+        context.save();
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.font = "500 10px 'DM Mono', monospace";
+        context.fillStyle = "#f0c77b";
+        context.fillText("↔", left + nodeWidth + nodeGap / 2, board.top + 18);
+        context.restore();
       }
     });
 
@@ -749,7 +763,9 @@
   }
 
   function updateSelectionControls() {
-    hintText.textContent = "←/→ select · ↑/↓ move";
+    hintText.textContent = gameState.resinHazard
+      ? "←/→ nodes · ↑/↓ beads"
+      : "←/→ select · ↑/↓ move";
     if (!selectedBead) {
       selectionLabel.textContent = "No bead selected";
       moveUpButton.disabled = true;
@@ -930,18 +946,23 @@
     puzzleNumber.textContent = String(puzzleIndex + 1).padStart(2, "0");
     levelDescription.textContent = PUZZLES[puzzleIndex].instructions;
     rodSummary.textContent = `${gameState.columns.length} RODS · ${BEADS_PER_ROD} BEADS EACH`;
-    hintText.textContent = "←/→ select · ↑/↓ move";
+    hintText.textContent = gameState.resinHazard
+      ? "←/→ nodes · ↑/↓ beads"
+      : "←/→ select · ↑/↓ move";
     const nodeInstructions = gameState.nodes.map((node) => `${node.label} target ${node.targetSum}`).join(", ");
     const conveyorInstructions = gameState.conveyor
       ? ` Conveyor flow is ${gameState.conveyor.direction}; it reverses every ${gameState.conveyor.reversalInterval} valid bead moves.`
       : "";
     const hazardInstructions = gameState.resinHazard
-      ? " Resin drips warn for 3 seconds, then block the affected node for 2 seconds."
+      ? " Use left and right arrows to move between Node A, Node B, and Node C; use up and down to move beads. Resin drips warn for 3 seconds, then block the affected node for 2 seconds."
       : "";
     const columnSums = gameState.columns.map((column, index) => (
       `column ${index + 1}: current sum ${column.currentSum}, target sum ${column.targetSum}, ${column.isBalanced ? "balanced" : "needs adjustment"}`
     )).join("; ");
-    canvas.setAttribute("aria-label", `Interactive abacus. ${nodeInstructions}.${conveyorInstructions}${hazardInstructions} Column sums: ${columnSums}. Each track has four slots; only the bead nearest the bar can cross. Use left and right arrows to select a bead, then up or down to move it.`);
+    const movementInstructions = gameState.resinHazard
+      ? ""
+      : " Use left and right arrows to select a bead, then up or down to move it.";
+    canvas.setAttribute("aria-label", `Interactive abacus. ${nodeInstructions}.${conveyorInstructions}${hazardInstructions} Column sums: ${columnSums}. Each track has four slots; only the bead nearest the bar can cross.${movementInstructions}`);
     progressFill.style.width = `${(gameState.remainingMoves / MAX_MOVES) * 100}%`;
     progressFill.style.background = gameState.remainingMoves <= 2
       ? "linear-gradient(90deg, #a96142, #e9a47e)"
