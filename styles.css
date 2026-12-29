@@ -285,3 +285,54 @@ h1 { font-size: clamp(30px, 5vw, 46px); }
   .topbar, .footer { display: none; }
   .game-card { padding-top: 2px; padding-bottom: 4px; }
 }
+
+.canvas-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: min(100%, 620px);
+  margin: 0 auto 4px;
+  pointer-events: auto;
+}
+
+.hint-spark { flex: none; }
+#hint-text { flex: 1; min-width: 0; text-align: left; }
+.selection-label {
+  overflow: hidden;
+  max-width: 118px;
+  color: #c4bdad;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.counter-controls { display: flex; flex: none; gap: 5px; }
+.move-control {
+  min-width: 48px;
+  padding: 5px 7px;
+  border: 1px solid #554b39;
+  border-radius: 4px;
+  color: #e7dfd0;
+  background: #1b1e1c;
+  font-size: 10px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.move-control:hover:not(:disabled) { border-color: var(--amber); color: var(--amber-light); }
+.move-control:focus-visible { outline: 2px solid var(--amber-light); outline-offset: 2px; }
+.move-control:disabled { opacity: .42; cursor: not-allowed; }
+
+@media (max-width: 560px) {
+  .canvas-hint { gap: 5px; font-size: 9px; }
+  .selection-label { max-width: 83px; font-size: 8px; }
+  .move-control { min-width: 42px; padding: 5px 5px; }
+}
+
+@media (max-height: 350px) {
+  .canvas-hint { gap: 4px; }
+  .selection-label { max-width: 72px; }
+  .move-control { min-width: 38px; padding: 4px; }
+}

@@ -21,11 +21,15 @@
   const statusText = document.getElementById("status-text");
   const puzzleNumber = document.getElementById("puzzle-number");
   const hintText = document.getElementById("hint-text");
+  const selectionLabel = document.getElementById("selection-label");
+  const moveUpButton = document.getElementById("move-up");
+  const moveDownButton = document.getElementById("move-down");
 
   let puzzleIndex = 0;
   let counts = PUZZLES[0].start.slice();
   let movesLeft = MAX_MOVES;
   let finished = false;
+  let selectedBead = null;
   let layout = null;
 
   function total() {
@@ -204,6 +208,16 @@
         ? column.lowerY + bead * column.rowGap
         : column.beamY - 16 * column.verticalScale - (bead - counts[rod]) * column.rowGap;
       drawBead(x, y, column.beadRadius, column.beadHeight, active);
+      if (selectedBead && selectedBead.rod === rod && selectedBead.bead === bead) {
+        context.beginPath();
+        context.arc(x, y, column.beadRadius + 4, 0, Math.PI * 2);
+        context.strokeStyle = "#fff0bf";
+        context.lineWidth = 1.5;
+        context.shadowColor = "#ffd18a";
+        context.shadowBlur = 9;
+        context.stroke();
+        context.shadowBlur = 0;
+      }
     }
 
     context.textAlign = "center";
@@ -446,6 +460,22 @@
     if (state) statusMessage.classList.add(state);
   }
 
+  function updateSelectionControls() {
+    if (!selectedBead) {
+      selectionLabel.textContent = "No bead selected";
+      moveUpButton.disabled = true;
+      moveDownButton.disabled = true;
+      return;
+    }
+
+    const rod = selectedBead.rod;
+    const nodeName = puzzleIndex === 0 ? (rod < 3 ? "Node A" : "Node B") : `Rod ${rod + 1}`;
+    selectionLabel.textContent = `Selected ${nodeName} · ${ROD_VALUES[rod]}`;
+    const isActive = selectedBead.bead < counts[rod];
+    moveUpButton.disabled = finished || !isActive;
+    moveDownButton.disabled = finished || isActive;
+  }
+
   function updateInterface() {
     const number = total();
     const puzzle = PUZZLES[puzzleIndex];
@@ -454,12 +484,10 @@
     movesLeftElement.textContent = String(movesLeft);
     movesTotalElement.textContent = String(MAX_MOVES);
     puzzleNumber.textContent = String(puzzleIndex + 1).padStart(2, "0");
-    hintText.textContent = puzzleIndex === 0
-      ? "Match Node A: 5 and Node B: 8"
-      : "Tap a bead to slide it across the beam";
+    hintText.textContent = "←/→ select · ↑/↓ move";
     canvas.setAttribute("aria-label", puzzleIndex === 0
-      ? "Two-node abacus. Match Node A target 5 and Node B target 8 by clicking beads."
-      : "Interactive abacus. Click a bead to slide it across the beam.");
+      ? "Two-node abacus. Match Node A target 5 and Node B target 8. Use left and right arrows to select a bead, then up or down to move it."
+      : "Interactive abacus. Use left and right arrows to select a bead, then up or down to move it.");
     progressFill.style.width = `${(movesLeft / MAX_MOVES) * 100}%`;
     progressFill.style.background = movesLeft <= 2
       ? "linear-gradient(90deg, #a96142, #e9a47e)"
@@ -478,6 +506,7 @@
       finished = true;
       updateStatus("Out of moves. Reset and give it another go.", "failed");
     }
+    updateSelectionControls();
     draw();
   }
 
@@ -486,12 +515,13 @@
     counts = PUZZLES[index].start.slice();
     movesLeft = MAX_MOVES;
     finished = false;
+    selectedBead = null;
     updateStatus(PUZZLES[index].title);
     updateInterface();
   }
 
   function selectBead(event) {
-    if (finished || !layout || !layout.board) return;
+    if (!layout || !layout.board) return;
     const bounds = canvas.getBoundingClientRect();
     const x = (event.clientX - bounds.left) * (layout.width / bounds.width);
     const y = (event.clientY - bounds.top) * (layout.height / bounds.height);
@@ -524,28 +554,82 @@
     }
     if (clickedBead < 0) return;
 
-    const activeCount = counts[rod];
-    counts[rod] = clickedBead < activeCount
-      ? clickedBead
-      : clickedBead + 1;
+    selectedBead = { rod, bead: clickedBead };
+    canvas.focus({ preventScroll: true });
+    updateSelectionControls();
+    draw();
+  }
+
+  function moveSelected(direction) {
+    if (finished || !selectedBead) return;
+
+    const { rod, bead } = selectedBead;
+    const isActive = bead < counts[rod];
+    if (direction === "up" && isActive) {
+      counts[rod] = bead;
+    } else if (direction === "down" && !isActive) {
+      counts[rod] = bead + 1;
+    } else {
+      return;
+    }
+
     movesLeft--;
     updateInterface();
+  }
+
+  function navigateSelection(direction) {
+    if (!selectedBead) {
+      const rod = direction === "left" ? ROD_VALUES.length - 1 : 0;
+      selectedBead = { rod, bead: counts[rod] > 0 ? counts[rod] - 1 : 0 };
+    } else {
+      const offset = direction === "left" ? -1 : 1;
+      const rod = Math.max(0, Math.min(ROD_VALUES.length - 1, selectedBead.rod + offset));
+      selectedBead = { rod, bead: selectedBead.bead };
+    }
+    updateSelectionControls();
+    draw();
+  }
+
+  function handleCanvasKeydown(event) {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      navigateSelection(event.key === "ArrowLeft" ? "left" : "right");
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      moveSelected(event.key === "ArrowUp" ? "up" : "down");
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (!selectedBead) {
+        navigateSelection("right");
+      } else {
+        moveSelected(selectedBead.bead < counts[selectedBead.rod] ? "up" : "down");
+      }
+    } else if (event.key === "Escape" && selectedBead) {
+      event.preventDefault();
+      selectedBead = null;
+      updateSelectionControls();
+      draw();
+    }
   }
 
   document.querySelectorAll(".challenge-tab").forEach((tab) => {
     tab.addEventListener("click", () => startPuzzle(Number(tab.dataset.level)));
   });
   document.getElementById("reset-button").addEventListener("click", () => startPuzzle(puzzleIndex));
+  moveUpButton.addEventListener("click", () => moveSelected("up"));
+  moveDownButton.addEventListener("click", () => moveSelected("down"));
   document.getElementById("how-button").addEventListener("click", () => {
     document.getElementById("help-dialog").showModal();
   });
   canvas.addEventListener("click", selectBead);
-  canvas.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      startPuzzle(puzzleIndex);
+  canvas.addEventListener("focus", () => {
+    if (!selectedBead) {
+      selectedBead = { rod: 0, bead: 0 };
+      updateSelectionControls();
+      draw();
     }
   });
+  canvas.addEventListener("keydown", handleCanvasKeydown);
   window.addEventListener("resize", sizeCanvas);
   sizeCanvas();
   updateInterface();
