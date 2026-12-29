@@ -84,6 +84,10 @@
         <strong class="conveyor-direction" id="conveyor-direction">→ RIGHT</strong>
         <span class="conveyor-countdown" id="conveyor-countdown">REVERSES IN 3 MOVES</span>
       </div>
+      <div class="resin-readout" id="resin-readout" aria-live="polite" aria-atomic="true" hidden>
+        <span class="resin-icon" aria-hidden="true">!</span>
+        <span id="resin-message">RESIN WARNING · NODE A ROUTE BLOCKS IN 3 SECONDS</span>
+      </div>
       <div class="progress-track" aria-hidden="true"><span id="progress-fill"></span></div>
 
       <div class="canvas-wrap">
@@ -125,6 +129,7 @@
       <p>Balance the columns before the 90-second ledger runs out. Use Pause to stop the timer and bead controls; resume when ready. Running out of time or moves ends the challenge.</p>
       <p>Win Level 01 to unlock Continue to Level 02.</p>
       <p>Press <strong>R</strong> or choose <strong>Restart</strong> to begin the current challenge again.</p>
+      <p>In Level 02, resin drips follow Node A, B, then C. A 3-second warning precedes a 2-second block on bead moves in that node; move to another node while it clears.</p>
       <p class="help-footnote">Column badges show value:current sum/target sum. Green means balanced; amber means adjust the beads. Challenge 01 splits 15 into Node A (3) and Node B (12); move the 1-bead and 4-bead down once each.</p>
       <button class="got-it-button">Got it</button>
     </form>

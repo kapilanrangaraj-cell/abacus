@@ -29,7 +29,8 @@
         { label: "NODE C", targetSum: 32, columnIndices: [4, 5, 6] }
       ],
       conveyor: { initialDirection: "right", reverseEvery: 3 },
-      instructions: "Move between three nodes. Conveyors reverse after every third valid bead move.",
+      resinHazard: { warningSeconds: 3, blockedSeconds: 2, routeNodeIndices: [0, 1, 2] },
+      instructions: "Move between nodes. Resin warns for 3 seconds, then blocks bead moves there for 2 seconds.",
       title: "Balance Node A (3), Node B (12), and Node C (32)."
     },
     {
@@ -52,6 +53,8 @@
   const conveyorReadout = document.getElementById("conveyor-readout");
   const conveyorDirection = document.getElementById("conveyor-direction");
   const conveyorCountdown = document.getElementById("conveyor-countdown");
+  const resinReadout = document.getElementById("resin-readout");
+  const resinMessage = document.getElementById("resin-message");
   const movesLeftElement = document.getElementById("moves-left");
   const movesTotalElement = document.getElementById("moves-total");
   const timeLeftElement = document.getElementById("time-left");
@@ -94,6 +97,14 @@
         direction: puzzle.conveyor.initialDirection,
         activationsSinceReversal: 0,
         reversalInterval: puzzle.conveyor.reverseEvery
+      } : null,
+      resinHazard: puzzle.resinHazard ? {
+        phase: "warning",
+        routeNodeIndices: puzzle.resinHazard.routeNodeIndices.slice(),
+        routePosition: 0,
+        phaseRemainingMs: puzzle.resinHazard.warningSeconds * 1000,
+        warningDurationMs: puzzle.resinHazard.warningSeconds * 1000,
+        blockedDurationMs: puzzle.resinHazard.blockedSeconds * 1000
       } : null,
       columns: columnValues.map((value, index) => {
         const activationCount = puzzle.startCounts[index];
@@ -274,7 +285,9 @@
     const boardWidth = Math.min(width - 52, 760);
     const boardHeight = Math.min(300, Math.max(height < 350 ? 155 : 205, height * 0.39));
     const boardLeft = (width - boardWidth) / 2;
-    const boardCenterY = height < 350 ? height * 0.535 : height * 0.575;
+    const boardCenterY = height < 350
+      ? height * 0.535
+      : height * (gameState.resinHazard ? 0.61 : 0.575);
     const boardTop = boardCenterY - boardHeight / 2;
     const board = { left: boardLeft, top: boardTop, width: boardWidth, height: boardHeight };
     layout.board = drawNodeAbacus(board);
@@ -381,6 +394,9 @@
       if (gameState.conveyor) {
         drawConveyorTrack(left, nodeWidth, board, gameState.conveyor.direction);
       }
+      if (gameState.resinHazard && getHazardNodeIndex() === nodeIndex) {
+        drawResinHazard(left, nodeWidth, board, gameState.resinHazard);
+      }
     });
 
     return columns;
@@ -412,6 +428,82 @@
       context.lineTo(x - arrowDirection * 2, trackY + 2.5);
       context.stroke();
     }
+    context.restore();
+  }
+
+  function drawResinHazard(left, nodeWidth, board, hazard) {
+    const trackLeft = left + 9;
+    const trackWidth = nodeWidth - 18;
+    const trackY = board.top + board.height - 9;
+    const dropX = left + nodeWidth - 15;
+
+    context.save();
+    roundedRect(left + 3, board.top + 3, nodeWidth - 6, board.height - 6, 7);
+    context.lineWidth = 2;
+    if (hazard.phase === "warning") {
+      context.setLineDash([5, 4]);
+      context.strokeStyle = "#ffd18a";
+      context.stroke();
+      context.setLineDash([]);
+
+      const progress = 1 - hazard.phaseRemainingMs / hazard.warningDurationMs;
+      const startY = board.top + 39;
+      const endY = trackY - 12;
+      const dropY = startY + (endY - startY) * progress;
+      drawResinDrop(dropX, dropY, Math.min(10, Math.max(7, nodeWidth * 0.09)));
+    } else {
+      context.strokeStyle = "#f3a65c";
+      context.stroke();
+      const hardenedResin = context.createLinearGradient(0, trackY - 10, 0, trackY + 8);
+      hardenedResin.addColorStop(0, "#ffe4a3");
+      hardenedResin.addColorStop(0.35, "#d99539");
+      hardenedResin.addColorStop(1, "#8c4e20");
+      roundedRect(trackLeft, trackY - 9, trackWidth, 15, 7);
+      context.fillStyle = hardenedResin;
+      context.shadowColor = "#f0ac51a0";
+      context.shadowBlur = 12;
+      context.fill();
+      context.shadowBlur = 0;
+      context.strokeStyle = "#ffda8b";
+      context.lineWidth = 1;
+      context.stroke();
+      context.fillStyle = "#d99539";
+      context.beginPath();
+      context.ellipse(trackLeft + trackWidth * 0.3, trackY + 3, 4, 4, 0, 0, Math.PI * 2);
+      context.ellipse(trackLeft + trackWidth * 0.72, trackY + 2, 5, 3, 0, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
+  function drawResinDrop(x, y, radius) {
+    context.save();
+    context.beginPath();
+    context.moveTo(x, y - radius * 1.8);
+    context.bezierCurveTo(
+      x - radius * 0.3, y - radius * 0.8,
+      x - radius, y - radius * 0.2,
+      x - radius, y + radius * 0.3
+    );
+    context.arc(x, y + radius * 0.3, radius, Math.PI, 0, false);
+    context.bezierCurveTo(
+      x + radius, y - radius * 0.2,
+      x + radius * 0.3, y - radius * 0.8,
+      x, y - radius * 1.8
+    );
+    context.closePath();
+    const resin = context.createLinearGradient(x - radius, y - radius, x + radius, y + radius);
+    resin.addColorStop(0, "#fff0bc");
+    resin.addColorStop(0.45, "#f2b64f");
+    resin.addColorStop(1, "#a85d21");
+    context.fillStyle = resin;
+    context.shadowColor = "#ffc75d";
+    context.shadowBlur = 13;
+    context.fill();
+    context.shadowBlur = 0;
+    context.strokeStyle = "#fff0bc";
+    context.lineWidth = 1;
+    context.stroke();
     context.restore();
   }
 
@@ -669,9 +761,12 @@
     const column = gameState.columns[rod];
     const node = gameState.nodes.find((entry) => entry.columnIndices.includes(rod));
     const nodeLabel = node ? node.label : `COLUMN ${rod + 1}`;
+    const nodeIndex = gameState.nodes.indexOf(node);
+    const blocked = isNodeBlocked(nodeIndex);
+    if (blocked) hintText.textContent = `${nodeLabel} blocked · wait for resin`;
     selectionLabel.textContent = `Selected ${nodeLabel} · ${column.value}`;
     selectionLabel.title = `${column.beads[selectedBead.bead].position.track} track, slot ${column.beads[selectedBead.bead].position.slot + 1} of ${BEADS_PER_ROD}`;
-    const disabled = gameState.finished || gameState.isPaused || gameState.isAnimating;
+    const disabled = gameState.finished || gameState.isPaused || gameState.isAnimating || blocked;
     moveUpButton.disabled = disabled;
     moveDownButton.disabled = disabled;
   }
@@ -699,6 +794,67 @@
     conveyorCountdown.textContent = `REVERSES IN ${movesUntilReversal} VALID ${movesUntilReversal === 1 ? "MOVE" : "MOVES"}`;
   }
 
+  function getHazardNodeIndex() {
+    const hazard = gameState.resinHazard;
+    return hazard ? hazard.routeNodeIndices[hazard.routePosition] : -1;
+  }
+
+  function isNodeBlocked(nodeIndex) {
+    return Boolean(
+      gameState.resinHazard
+      && gameState.resinHazard.phase === "blocked"
+      && getHazardNodeIndex() === nodeIndex
+    );
+  }
+
+  function advanceResinHazard(elapsedMs) {
+    const hazard = gameState.resinHazard;
+    if (!hazard) return false;
+
+    let remainingMs = elapsedMs;
+    let phaseChanged = false;
+    while (remainingMs >= hazard.phaseRemainingMs) {
+      remainingMs -= hazard.phaseRemainingMs;
+      if (hazard.phase === "warning") {
+        hazard.phase = "blocked";
+        hazard.phaseRemainingMs = hazard.blockedDurationMs;
+      } else {
+        hazard.phase = "warning";
+        hazard.routePosition = (hazard.routePosition + 1) % hazard.routeNodeIndices.length;
+        hazard.phaseRemainingMs = hazard.warningDurationMs;
+      }
+      phaseChanged = true;
+    }
+    hazard.phaseRemainingMs -= remainingMs;
+    return phaseChanged;
+  }
+
+  function updateResinDisplay(phaseChanged) {
+    const hazard = gameState.resinHazard;
+    if (!hazard) {
+      resinReadout.hidden = true;
+      resinReadout.classList.remove("warning", "blocked");
+      return;
+    }
+
+    const node = gameState.nodes[getHazardNodeIndex()];
+    const seconds = Math.ceil(hazard.phaseRemainingMs / 1000);
+    const warning = hazard.phase === "warning";
+    const message = warning
+      ? `RESIN WARNING · ${node.label} ROUTE BLOCKS IN ${seconds} SECONDS`
+      : `HARDENED RESIN · ${node.label} BLOCKED · CLEARS IN ${seconds} SECONDS`;
+    resinReadout.hidden = false;
+    resinReadout.classList.toggle("warning", warning);
+    resinReadout.classList.toggle("blocked", !warning);
+    if (resinMessage.textContent !== message) resinMessage.textContent = message;
+
+    if (phaseChanged) {
+      updateStatus(warning
+        ? `Resin warning: ${node.label} will be blocked in ${seconds} seconds.`
+        : `Hardened resin blocks ${node.label} for ${seconds} seconds.`);
+    }
+  }
+
   function stopCountdown() {
     if (countdownInterval) window.clearInterval(countdownInterval);
     countdownInterval = 0;
@@ -707,12 +863,15 @@
   function tickCountdown() {
     if (gameState.finished || gameState.isPaused) return;
     const now = performance.now();
+    const elapsedMs = now - gameState.lastTimerUpdateAt;
     gameState.remainingTimeMs = Math.max(
       0,
-      gameState.remainingTimeMs - (now - gameState.lastTimerUpdateAt)
+      gameState.remainingTimeMs - elapsedMs
     );
     gameState.lastTimerUpdateAt = now;
+    const hazardPhaseChanged = advanceResinHazard(elapsedMs);
     updateTimerDisplay();
+    updateResinDisplay(hazardPhaseChanged);
     if (gameState.remainingTimeMs === 0) {
       gameState.finished = true;
       stopCountdown();
@@ -720,6 +879,9 @@
       updatePauseButton();
       updateSelectionControls();
       draw();
+    } else {
+      if (hazardPhaseChanged) updateSelectionControls();
+      if (gameState.resinHazard) draw();
     }
   }
 
@@ -728,7 +890,7 @@
     if (gameState.finished || gameState.isPaused) return;
     gameState.lastTimerUpdateAt = performance.now();
     updateTimerDisplay();
-    countdownInterval = window.setInterval(tickCountdown, 200);
+    countdownInterval = window.setInterval(tickCountdown, gameState.resinHazard ? 100 : 200);
   }
 
   function updatePauseButton() {
@@ -764,6 +926,7 @@
     movesTotalElement.textContent = String(MAX_MOVES);
     updateTimerDisplay();
     updateConveyorDisplay();
+    updateResinDisplay(false);
     puzzleNumber.textContent = String(puzzleIndex + 1).padStart(2, "0");
     levelDescription.textContent = PUZZLES[puzzleIndex].instructions;
     rodSummary.textContent = `${gameState.columns.length} RODS · ${BEADS_PER_ROD} BEADS EACH`;
@@ -772,10 +935,13 @@
     const conveyorInstructions = gameState.conveyor
       ? ` Conveyor flow is ${gameState.conveyor.direction}; it reverses every ${gameState.conveyor.reversalInterval} valid bead moves.`
       : "";
+    const hazardInstructions = gameState.resinHazard
+      ? " Resin drips warn for 3 seconds, then block the affected node for 2 seconds."
+      : "";
     const columnSums = gameState.columns.map((column, index) => (
       `column ${index + 1}: current sum ${column.currentSum}, target sum ${column.targetSum}, ${column.isBalanced ? "balanced" : "needs adjustment"}`
     )).join("; ");
-    canvas.setAttribute("aria-label", `Interactive abacus. ${nodeInstructions}.${conveyorInstructions} Column sums: ${columnSums}. Each track has four slots; only the bead nearest the bar can cross. Use left and right arrows to select a bead, then up or down to move it.`);
+    canvas.setAttribute("aria-label", `Interactive abacus. ${nodeInstructions}.${conveyorInstructions}${hazardInstructions} Column sums: ${columnSums}. Each track has four slots; only the bead nearest the bar can cross. Use left and right arrows to select a bead, then up or down to move it.`);
     progressFill.style.width = `${(gameState.remainingMoves / MAX_MOVES) * 100}%`;
     progressFill.style.background = gameState.remainingMoves <= 2
       ? "linear-gradient(90deg, #a96142, #e9a47e)"
@@ -874,6 +1040,12 @@
 
     const { rod, bead } = selectedBead;
     const column = gameState.columns[rod];
+    const nodeIndex = gameState.nodes.findIndex((node) => node.columnIndices.includes(rod));
+    if (isNodeBlocked(nodeIndex)) {
+      const node = gameState.nodes[nodeIndex];
+      showMoveHint(`Hardened resin blocks ${node.label}. Wait for it to clear.`);
+      return;
+    }
     const position = column.beads[bead].position;
     const allowedDirection = getAllowedMoveDirection(column.beads[bead]);
     if (allowedDirection !== direction) {

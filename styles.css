@@ -476,3 +476,28 @@ h1 { font-size: clamp(30px, 5vw, 46px); }
 .conveyor-label { color: #858980; }
 .conveyor-direction { color: var(--amber-light); font-weight: 500; }
 .conveyor-countdown { color: #c3b797; }
+.resin-readout[hidden] { display: none !important; }
+.resin-readout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: min(100%, 620px);
+  min-height: 22px;
+  margin: 0 auto 4px;
+  padding: 3px 8px;
+  border: 1px solid #d39a4880;
+  border-radius: 4px;
+  color: #ffe0a6;
+  background: #422d1edb;
+  font: 9px "DM Mono", monospace;
+  letter-spacing: .45px;
+}
+
+.resin-readout.warning { border-color: #efbd67; background: #49341edb; }
+.resin-readout.blocked { border-color: #e58e4a; color: #ffd19a; background: #512e1ede; }
+.resin-icon { display: grid; flex: none; place-items: center; width: 15px; height: 15px; border: 1px solid currentColor; border-radius: 50%; font-weight: 700; }
+
+@media (max-width: 560px) {
+  .resin-readout { gap: 5px; font-size: 8px; letter-spacing: .2px; }
+}

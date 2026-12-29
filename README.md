@@ -25,4 +25,7 @@ Level 02 expands the board to seven columns across three nodes, with targets
 of 3, 12, and 32. Use Left/Right to navigate between rods and nodes, then
 Up/Down to slide beads while keeping the full board in view. Its conveyor
 tracks reverse direction after every third valid bead move; the HUD shows
-the current flow and moves remaining until the next reversal.
+the current flow and moves remaining until the next reversal. Resin drips
+follow a fixed Node A → B → C loop: a 3-second warning precedes a 2-second
+block on that node's bead moves. Blocked moves are rejected without spending
+a move, and pausing also pauses the hazard cycle.
