@@ -56,6 +56,7 @@
   const conveyorDirection = document.getElementById("conveyor-direction");
   const conveyorCountdown = document.getElementById("conveyor-countdown");
   const resinReadout = document.getElementById("resin-readout");
+  const resinIcon = resinReadout.querySelector(".resin-icon");
   const resinMessage = document.getElementById("resin-message");
   const movesLeftElement = document.getElementById("moves-left");
   const movesTotalElement = document.getElementById("moves-total");
@@ -67,6 +68,7 @@
   const continueButton = document.getElementById("continue-button");
   const progressFill = document.getElementById("progress-fill");
   const statusMessage = document.getElementById("status-message");
+  const statusIcon = statusMessage.querySelector(".status-icon");
   const statusText = document.getElementById("status-text");
   const puzzleNumber = document.getElementById("puzzle-number");
   const hintText = document.getElementById("hint-text");
@@ -258,7 +260,7 @@
     }
 
     const incorrect = gameState.columns.flatMap((column, index) => (
-      column.isBalanced ? [] : [`C${index + 1} ${column.currentSum}/${column.targetSum}`]
+      column.isBalanced ? [] : [`C${index + 1} ${column.currentSum}→${column.targetSum}`]
     ));
     const balanced = incorrect.length === 0;
     columnFeedback.hidden = false;
@@ -345,13 +347,12 @@
       const left = board.left + nodeOffset;
       nodeOffset += nodeWidth + nodeGap;
       roundedRect(left, board.top, nodeWidth, board.height, 9);
-      context.fillStyle = "#171b19ed";
-      context.fill();
-      const selectedNode = gameState.resinHazard
-        && selectedBead
+      const selectedNode = selectedBead
         && node.columnIndices.includes(selectedBead.rod);
-      context.strokeStyle = selectedNode ? "#f3c36f" : "#c18a456b";
-      context.lineWidth = selectedNode ? 1.6 : 1;
+      context.fillStyle = selectedNode ? "#1e211cfa" : "#171b19ed";
+      context.fill();
+      context.strokeStyle = selectedNode ? "#ffd78b" : "#c18a456b";
+      context.lineWidth = selectedNode ? 2 : 1;
       context.stroke();
 
       context.textBaseline = "middle";
@@ -361,24 +362,40 @@
         context.fillStyle = "#d8d1c1";
         context.fillText(node.label, left + 7, board.top + 12);
         context.textAlign = "right";
-        context.fillStyle = "#e5dfd1";
+        context.fillStyle = node.currentSum === node.targetSum ? "#b8ddb4" : "#fff0ce";
         context.fillText(`SUM ${node.currentSum}`, left + nodeWidth - 7, board.top + 12);
         context.textAlign = "center";
-        context.fillStyle = node.currentSum === node.targetSum ? "#a4c99d" : "#ffd18a";
         context.font = "500 8px 'DM Mono', monospace";
-        context.fillText(`TARGET ${node.targetSum}`, left + nodeWidth * 0.5, board.top + 24);
+        const targetText = `TARGET ${node.targetSum}`;
+        const targetWidth = context.measureText(targetText).width + 12;
+        roundedRect(left + (nodeWidth - targetWidth) / 2, board.top + 18, targetWidth, 12, 4);
+        context.fillStyle = node.currentSum === node.targetSum ? "#203529" : "#38291e";
+        context.fill();
+        context.strokeStyle = node.currentSum === node.targetSum ? "#80b98a" : "#d59b53";
+        context.lineWidth = 0.7;
+        context.stroke();
+        context.fillStyle = node.currentSum === node.targetSum ? "#c4e7b9" : "#ffe0a6";
+        context.fillText(targetText, left + nodeWidth * 0.5, board.top + 24);
       } else {
         context.textAlign = "left";
         context.fillStyle = "#d8d1c1";
         context.font = "500 10px 'DM Mono', monospace";
         context.fillText(node.label, left + 9, board.top + 17);
         context.textAlign = "center";
-        context.fillStyle = "#e5dfd1";
+        context.fillStyle = node.currentSum === node.targetSum ? "#b8ddb4" : "#fff0ce";
         context.fillText(`SUM ${node.currentSum}`, left + nodeWidth * 0.5, board.top + 17);
-        context.textAlign = "right";
-        context.fillStyle = node.currentSum === node.targetSum ? "#a4c99d" : "#ffd18a";
         context.font = "500 12px 'DM Mono', monospace";
-        context.fillText(`TARGET ${node.targetSum}`, left + nodeWidth - 9, board.top + 17);
+        const targetText = `TARGET ${node.targetSum}`;
+        const targetWidth = context.measureText(targetText).width + 14;
+        roundedRect(left + nodeWidth - targetWidth - 4, board.top + 9, targetWidth, 16, 5);
+        context.fillStyle = node.currentSum === node.targetSum ? "#203529" : "#38291e";
+        context.fill();
+        context.strokeStyle = node.currentSum === node.targetSum ? "#80b98a" : "#d59b53";
+        context.lineWidth = 0.8;
+        context.stroke();
+        context.textAlign = "right";
+        context.fillStyle = node.currentSum === node.targetSum ? "#c4e7b9" : "#ffe0a6";
+        context.fillText(targetText, left + nodeWidth - 11, board.top + 17);
       }
 
       context.strokeStyle = "#ffffff20";
@@ -544,7 +561,7 @@
     rodGradient.addColorStop(0, "#5e4327");
     rodGradient.addColorStop(0.5, "#c39250");
     rodGradient.addColorStop(1, "#503a25");
-    const rodTop = board.top + (gameState.nodes.length > 2 ? 40 : 38);
+    const rodTop = board.top + (gameState.nodes.length > 2 ? 48 : 46);
     const rodBottom = board.top + board.height - 4;
     roundedRect(x - 2, rodTop, 4, rodBottom - rodTop, 2);
     context.fillStyle = rodGradient;
@@ -554,16 +571,28 @@
       const beadState = gameState.columns[rod].beads[bead];
       const active = beadState.position.track === "lower";
       const y = getDisplayedBeadY(beadState, getTargetBeadY(rod, bead, column));
-      drawBead(x, y, column.beadRadius, column.beadHeight, active);
-      if (selectedBead && selectedBead.rod === rod && selectedBead.bead === bead) {
+      const selected = selectedBead && selectedBead.rod === rod && selectedBead.bead === bead;
+      if (selected) {
         context.beginPath();
-        context.arc(x, y, column.beadRadius + 4, 0, Math.PI * 2);
-        context.strokeStyle = "#fff0bf";
-        context.lineWidth = 1.5;
-        context.shadowColor = "#ffd18a";
-        context.shadowBlur = 9;
-        context.stroke();
+        context.arc(x, y, column.beadRadius + 7, 0, Math.PI * 2);
+        context.fillStyle = "#f3c36f26";
+        context.shadowColor = "#ffd78b";
+        context.shadowBlur = 14;
+        context.fill();
         context.shadowBlur = 0;
+        context.beginPath();
+        context.arc(x, y, column.beadRadius + 5, 0, Math.PI * 2);
+        context.strokeStyle = "#111513";
+        context.lineWidth = 4;
+        context.stroke();
+      }
+      drawBead(x, y, column.beadRadius, column.beadHeight, active, selected);
+      if (selected) {
+        context.beginPath();
+        context.arc(x, y, column.beadRadius + 5, 0, Math.PI * 2);
+        context.strokeStyle = "#fff0bf";
+        context.lineWidth = 2;
+        context.stroke();
       }
     }
 
@@ -571,17 +600,18 @@
     context.textBaseline = "middle";
     context.font = `500 ${column.badgeFontSize}px 'DM Mono', monospace`;
     const columnState = gameState.columns[rod];
-    const badgeText = `${columnState.value}:${columnState.currentSum}/${columnState.targetSum}`;
-    const badgeWidth = context.measureText(badgeText).width + (gameState.nodes.length > 2 ? 2 : 8);
+    const badgeText = `${columnState.value}:${columnState.currentSum}→${columnState.targetSum}`;
     const balanced = columnState.isBalanced;
-    roundedRect(x - badgeWidth / 2, board.top + 31, badgeWidth, 12, 4);
-    context.fillStyle = balanced ? "#23372c" : "#3b2c20";
+    const badgeWidth = context.measureText(badgeText).width + (gameState.nodes.length > 2 ? 8 : 13);
+    const badgeTop = board.top + (gameState.nodes.length > 2 ? 34 : 32);
+    roundedRect(x - badgeWidth / 2, badgeTop, badgeWidth, 13, 4);
+    context.fillStyle = balanced ? "#1d3d2c" : "#482b1d";
     context.fill();
-    context.strokeStyle = balanced ? "#83b78b75" : "#d59b5375";
-    context.lineWidth = 0.7;
+    context.strokeStyle = balanced ? "#8bd49b" : "#f2ae55";
+    context.lineWidth = 1;
     context.stroke();
-    context.fillStyle = balanced ? "#b8ddb4" : "#ffd18a";
-    context.fillText(badgeText, x, board.top + 37);
+    context.fillStyle = balanced ? "#d2f0c6" : "#ffe3af";
+    context.fillText(badgeText, x, badgeTop + 6.5);
   }
 
   function drawCavern(width, height) {
@@ -746,12 +776,12 @@
     }
   }
 
-  function drawBead(x, y, radius, beadHeight, active) {
+  function drawBead(x, y, radius, beadHeight, active, selected) {
     const gradient = context.createLinearGradient(x - radius, y - beadHeight / 2, x + radius, y + beadHeight / 2);
     if (active) {
-      gradient.addColorStop(0, "#f5c678");
-      gradient.addColorStop(0.48, "#d99539");
-      gradient.addColorStop(1, "#a96828");
+      gradient.addColorStop(0, selected ? "#fff1bd" : "#f5c678");
+      gradient.addColorStop(0.48, selected ? "#efb957" : "#d99539");
+      gradient.addColorStop(1, selected ? "#bc742b" : "#a96828");
     } else {
       gradient.addColorStop(0, "#987249");
       gradient.addColorStop(0.5, "#705438");
@@ -761,12 +791,12 @@
     context.beginPath();
     context.ellipse(x, y, radius, beadHeight / 2, 0, 0, Math.PI * 2);
     context.fillStyle = gradient;
-    context.shadowColor = active ? "#f5b5534a" : "transparent";
-    context.shadowBlur = active ? 8 : 0;
+    context.shadowColor = selected ? "#ffe09a" : active ? "#f5b5534a" : "transparent";
+    context.shadowBlur = selected ? 13 : active ? 8 : 0;
     context.fill();
     context.shadowBlur = 0;
-    context.strokeStyle = active ? "#ffd78b80" : "#c49b6540";
-    context.lineWidth = 0.8;
+    context.strokeStyle = selected ? "#fff7dc" : active ? "#ffd78b" : "#c49b65a0";
+    context.lineWidth = selected ? 1.4 : 0.9;
     context.stroke();
     context.beginPath();
     context.ellipse(x - radius * 0.16, y - beadHeight * 0.12, radius * 0.52, beadHeight * 0.13, 0, Math.PI, Math.PI * 2);
@@ -776,8 +806,13 @@
 
   function updateStatus(text, state) {
     statusText.textContent = text;
-    statusMessage.classList.remove("success", "failed");
+    statusMessage.classList.remove("success", "failed", "moved", "invalid");
     if (state) statusMessage.classList.add(state);
+    statusIcon.textContent = state === "success" || state === "moved"
+      ? "✓"
+      : state === "failed" || state === "invalid"
+        ? "!"
+        : "✦";
   }
 
   function updateSelectionControls() {
@@ -786,6 +821,7 @@
       : "←/→ select · ↑/↓ move";
     if (!selectedBead) {
       selectionLabel.textContent = "No bead selected";
+      selectionLabel.removeAttribute("title");
       moveUpButton.disabled = true;
       moveDownButton.disabled = true;
       return;
@@ -798,8 +834,8 @@
     const nodeIndex = gameState.nodes.indexOf(node);
     const blocked = isNodeBlocked(nodeIndex);
     if (blocked) hintText.textContent = `${nodeLabel} blocked · wait for resin`;
-    selectionLabel.textContent = `Selected ${nodeLabel} · ${column.value}`;
-    selectionLabel.title = `${column.beads[selectedBead.bead].position.track} track, slot ${column.beads[selectedBead.bead].position.slot + 1} of ${BEADS_PER_ROD}`;
+    selectionLabel.textContent = `${nodeLabel.replace("NODE ", "")} ${column.value} · ${column.activationCount}/${BEADS_PER_ROD} ON`;
+    selectionLabel.title = `Selected ${nodeLabel}; ${column.activationCount} of ${BEADS_PER_ROD} beads active. ${column.beads[selectedBead.bead].position.track} track, slot ${column.beads[selectedBead.bead].position.slot + 1} of ${BEADS_PER_ROD}.`;
     const disabled = gameState.finished || gameState.isPaused || gameState.isAnimating || blocked;
     moveUpButton.disabled = disabled;
     moveDownButton.disabled = disabled;
@@ -813,6 +849,8 @@
     if (timeLeftElement.textContent !== display) timeLeftElement.textContent = display;
     timeLeftElement.classList.toggle("low-time", totalSeconds <= 20);
     timeLeftElement.classList.toggle("paused", gameState.isPaused);
+    timeLeftElement.parentElement.classList.toggle("low-time", totalSeconds <= 20);
+    timeLeftElement.parentElement.classList.toggle("paused", gameState.isPaused);
   }
 
   function updateConveyorDisplay() {
@@ -824,6 +862,8 @@
     const { direction, activationsSinceReversal, reversalInterval } = gameState.conveyor;
     const movesUntilReversal = reversalInterval - activationsSinceReversal;
     conveyorReadout.hidden = false;
+    conveyorDirection.classList.toggle("flow-right", direction === "right");
+    conveyorDirection.classList.toggle("flow-left", direction === "left");
     conveyorDirection.textContent = direction === "right" ? "→ RIGHT" : "← LEFT";
     conveyorCountdown.textContent = `REVERSES IN ${movesUntilReversal} VALID ${movesUntilReversal === 1 ? "MOVE" : "MOVES"}`;
   }
@@ -880,6 +920,7 @@
     resinReadout.hidden = false;
     resinReadout.classList.toggle("warning", warning);
     resinReadout.classList.toggle("blocked", !warning);
+    resinIcon.textContent = warning ? "!" : "×";
     if (resinMessage.textContent !== message) resinMessage.textContent = message;
 
     if (phaseChanged) {
@@ -976,7 +1017,7 @@
       ? " Use left and right arrows to move between Node A, Node B, and Node C; use up and down to move beads. Resin drips warn for 3 seconds, then block the affected node for 2 seconds."
       : "";
     const columnSums = gameState.columns.map((column, index) => (
-      `column ${index + 1}: current sum ${column.currentSum}, target sum ${column.targetSum}, ${column.isBalanced ? "balanced" : "needs adjustment"}`
+      `column ${index + 1}: current sum ${column.currentSum}, target sum ${column.targetSum}, ${column.activationCount} of ${BEADS_PER_ROD} beads active, ${column.isBalanced ? "balanced" : "needs adjustment"}`
     )).join("; ");
     const movementInstructions = gameState.resinHazard
       ? ""
@@ -1113,13 +1154,13 @@
         status = `Conveyor direction reversed. Flow is now ${conveyor.direction}.`;
       }
     }
-    updateStatus(status);
+    updateStatus(status, "moved");
     updateInterface();
   }
 
   function showMoveHint(message) {
     hintText.textContent = message;
-    updateStatus(message);
+    updateStatus(message, "invalid");
   }
 
   function navigateSelection(direction) {
