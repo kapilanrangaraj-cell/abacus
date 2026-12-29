@@ -28,7 +28,8 @@
         { label: "NODE B", targetSum: 12, columnIndices: [2, 3] },
         { label: "NODE C", targetSum: 32, columnIndices: [4, 5, 6] }
       ],
-      instructions: "Move between three nodes. Balance target sums 3, 12, and 32 before time runs out.",
+      conveyor: { initialDirection: "right", reverseEvery: 3 },
+      instructions: "Move between three nodes. Conveyors reverse after every third valid bead move.",
       title: "Balance Node A (3), Node B (12), and Node C (32)."
     },
     {
@@ -48,6 +49,9 @@
   const targetNumber = document.getElementById("target-number");
   const levelDescription = document.getElementById("level-description");
   const rodSummary = document.getElementById("rod-summary");
+  const conveyorReadout = document.getElementById("conveyor-readout");
+  const conveyorDirection = document.getElementById("conveyor-direction");
+  const conveyorCountdown = document.getElementById("conveyor-countdown");
   const movesLeftElement = document.getElementById("moves-left");
   const movesTotalElement = document.getElementById("moves-total");
   const timeLeftElement = document.getElementById("time-left");
@@ -86,6 +90,11 @@
       finished: false,
       isPaused: false,
       isAnimating: false,
+      conveyor: puzzle.conveyor ? {
+        direction: puzzle.conveyor.initialDirection,
+        activationsSinceReversal: 0,
+        reversalInterval: puzzle.conveyor.reverseEvery
+      } : null,
       columns: columnValues.map((value, index) => {
         const activationCount = puzzle.startCounts[index];
         return {
@@ -369,9 +378,41 @@
         columns[rod] = column;
         drawRod(x, rod, column, board);
       });
+      if (gameState.conveyor) {
+        drawConveyorTrack(left, nodeWidth, board, gameState.conveyor.direction);
+      }
     });
 
     return columns;
+  }
+
+  function drawConveyorTrack(left, nodeWidth, board, direction) {
+    const trackLeft = left + 9;
+    const trackWidth = nodeWidth - 18;
+    const trackY = board.top + board.height - 9;
+    const arrowDirection = direction === "right" ? 1 : -1;
+    const arrowCount = Math.max(2, Math.floor(trackWidth / 30));
+
+    context.save();
+    roundedRect(trackLeft, trackY - 4, trackWidth, 8, 4);
+    context.fillStyle = "#25251f";
+    context.fill();
+    context.strokeStyle = "#bd8b4e8c";
+    context.lineWidth = 1;
+    context.stroke();
+    context.strokeStyle = "#edbd6c";
+    context.lineWidth = 1.5;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    for (let arrow = 0; arrow < arrowCount; arrow++) {
+      const x = trackLeft + trackWidth * (arrow + 1) / (arrowCount + 1);
+      context.beginPath();
+      context.moveTo(x - arrowDirection * 2, trackY - 2.5);
+      context.lineTo(x + arrowDirection * 2, trackY);
+      context.lineTo(x - arrowDirection * 2, trackY + 2.5);
+      context.stroke();
+    }
+    context.restore();
   }
 
   function drawRod(x, rod, column, board) {
@@ -645,6 +686,19 @@
     timeLeftElement.classList.toggle("paused", gameState.isPaused);
   }
 
+  function updateConveyorDisplay() {
+    if (!gameState.conveyor) {
+      conveyorReadout.hidden = true;
+      return;
+    }
+
+    const { direction, activationsSinceReversal, reversalInterval } = gameState.conveyor;
+    const movesUntilReversal = reversalInterval - activationsSinceReversal;
+    conveyorReadout.hidden = false;
+    conveyorDirection.textContent = direction === "right" ? "→ RIGHT" : "← LEFT";
+    conveyorCountdown.textContent = `REVERSES IN ${movesUntilReversal} VALID ${movesUntilReversal === 1 ? "MOVE" : "MOVES"}`;
+  }
+
   function stopCountdown() {
     if (countdownInterval) window.clearInterval(countdownInterval);
     countdownInterval = 0;
@@ -709,15 +763,19 @@
     movesLeftElement.textContent = String(gameState.remainingMoves);
     movesTotalElement.textContent = String(MAX_MOVES);
     updateTimerDisplay();
+    updateConveyorDisplay();
     puzzleNumber.textContent = String(puzzleIndex + 1).padStart(2, "0");
     levelDescription.textContent = PUZZLES[puzzleIndex].instructions;
     rodSummary.textContent = `${gameState.columns.length} RODS · ${BEADS_PER_ROD} BEADS EACH`;
     hintText.textContent = "←/→ select · ↑/↓ move";
     const nodeInstructions = gameState.nodes.map((node) => `${node.label} target ${node.targetSum}`).join(", ");
+    const conveyorInstructions = gameState.conveyor
+      ? ` Conveyor flow is ${gameState.conveyor.direction}; it reverses every ${gameState.conveyor.reversalInterval} valid bead moves.`
+      : "";
     const columnSums = gameState.columns.map((column, index) => (
       `column ${index + 1}: current sum ${column.currentSum}, target sum ${column.targetSum}, ${column.isBalanced ? "balanced" : "needs adjustment"}`
     )).join("; ");
-    canvas.setAttribute("aria-label", `Interactive abacus. ${nodeInstructions}. Column sums: ${columnSums}. Each track has four slots; only the bead nearest the bar can cross. Use left and right arrows to select a bead, then up or down to move it.`);
+    canvas.setAttribute("aria-label", `Interactive abacus. ${nodeInstructions}.${conveyorInstructions} Column sums: ${columnSums}. Each track has four slots; only the bead nearest the bar can cross. Use left and right arrows to select a bead, then up or down to move it.`);
     progressFill.style.width = `${(gameState.remainingMoves / MAX_MOVES) * 100}%`;
     progressFill.style.background = gameState.remainingMoves <= 2
       ? "linear-gradient(90deg, #a96142, #e9a47e)"
@@ -833,7 +891,17 @@
       ? column.activationCount - 1
       : column.activationCount + 1);
     gameState.remainingMoves--;
-    updateStatus("Bead moved to the next track position.");
+    let status = "Bead moved to the next track position.";
+    if (gameState.conveyor) {
+      const conveyor = gameState.conveyor;
+      conveyor.activationsSinceReversal++;
+      if (conveyor.activationsSinceReversal === conveyor.reversalInterval) {
+        conveyor.direction = conveyor.direction === "right" ? "left" : "right";
+        conveyor.activationsSinceReversal = 0;
+        status = `Conveyor direction reversed. Flow is now ${conveyor.direction}.`;
+      }
+    }
+    updateStatus(status);
     updateInterface();
   }
 

@@ -454,3 +454,25 @@ h1 { font-size: clamp(30px, 5vw, 46px); }
   .title-description { font-size: 12px; }
   .continue-button { padding: 6px 7px; font-size: 10px; }
 }
+
+.conveyor-readout[hidden] { display: none !important; }
+.conveyor-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px 10px;
+  width: min(100%, 620px);
+  margin: 3px auto 6px;
+  padding: 5px 9px;
+  border: 1px solid #6f563748;
+  border-radius: 4px;
+  color: #b6b5aa;
+  background: #171a18d9;
+  font: 9px "DM Mono", monospace;
+  letter-spacing: .45px;
+}
+
+.conveyor-label { color: #858980; }
+.conveyor-direction { color: var(--amber-light); font-weight: 500; }
+.conveyor-countdown { color: #c3b797; }
