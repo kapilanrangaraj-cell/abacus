@@ -7,14 +7,14 @@
   const PUZZLES = [
     {
       timeLimitSeconds: 90,
-      targetSum: 13,
+      targetSum: 15,
       startCounts: [0, 1, 0, 1, 0],
-      targetCounts: [1, 2, 0, 1, 0],
+      targetCounts: [1, 1, 1, 1, 0],
       nodes: [
-        { label: "NODE A", targetSum: 5, columnIndices: [0, 1, 2] },
-        { label: "NODE B", targetSum: 8, columnIndices: [3, 4] }
+        { label: "NODE A", targetSum: 3, columnIndices: [0, 1] },
+        { label: "NODE B", targetSum: 12, columnIndices: [2, 3, 4] }
       ],
-      title: "A calm mind counts clearly."
+      title: "Slide 1 down for Node A (3), then 4 down for Node B (12)."
     },
     {
       timeLimitSeconds: 90,
@@ -421,7 +421,6 @@
 
     drawCaveWall(width, height, true);
     drawCaveWall(width, height, false);
-    drawCaveTeeth(width, height);
     drawAmberSeams(width, height);
     drawAmberDeposits(width, height);
     drawCaveDust(width, height);
@@ -453,42 +452,6 @@
       context.bezierCurveTo(x + inward * 14, height * 0.38, x - inward * 9, height * 0.59, x + inward * 5, height * 0.78);
       context.stroke();
     }
-  }
-
-  function drawCaveTeeth(width, height) {
-    const formations = [
-      [0.09, 0.14, 0.11, true], [0.28, 0.1, 0.075, true],
-      [0.73, 0.13, 0.09, true], [0.92, 0.16, 0.12, true],
-      [0.16, 0.9, 0.1, false], [0.4, 0.93, 0.08, false],
-      [0.78, 0.91, 0.1, false], [0.96, 0.88, 0.12, false]
-    ];
-
-    formations.forEach(([anchor, extent, toothWidth, hangs]) => {
-      const x = width * anchor;
-      const y = height * extent;
-      const w = Math.max(18, width * toothWidth);
-      const h = Math.max(24, height * (hangs ? 0.14 : 0.12));
-      const pointY = y + (hangs ? h : -h);
-      const gradient = context.createLinearGradient(x, y, x + w * 0.3, pointY);
-      gradient.addColorStop(0, "#34342b");
-      gradient.addColorStop(0.65, "#252820");
-      gradient.addColorStop(1, "#151817");
-      context.beginPath();
-      context.moveTo(x - w * 0.5, y);
-      context.lineTo(x + w * 0.5, y);
-      context.bezierCurveTo(x + w * 0.35, y + (hangs ? h * 0.35 : -h * 0.35), x + w * 0.12, pointY, x, pointY);
-      context.bezierCurveTo(x - w * 0.12, pointY, x - w * 0.35, y + (hangs ? h * 0.35 : -h * 0.35), x - w * 0.5, y);
-      context.closePath();
-      context.fillStyle = gradient;
-      context.fill();
-
-      context.strokeStyle = "#d39a4825";
-      context.lineWidth = Math.max(1, width * 0.002);
-      context.beginPath();
-      context.moveTo(x + w * 0.18, y + (hangs ? 5 : -5));
-      context.lineTo(x + w * 0.04, pointY - (hangs ? 5 : -5));
-      context.stroke();
-    });
   }
 
   function drawAmberSeams(width, height) {
@@ -902,6 +865,7 @@
   });
   canvas.addEventListener("keydown", handleCanvasKeydown);
   window.addEventListener("resize", sizeCanvas);
+  updateStatus(PUZZLES[puzzleIndex].title);
   sizeCanvas();
   updateInterface();
   startCountdown();

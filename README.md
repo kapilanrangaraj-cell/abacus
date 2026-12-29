@@ -1,11 +1,15 @@
 # Amber Abacus
 
 A small, browser-based number puzzle built with HTML, CSS, JavaScript, and Canvas.
+The cavern backdrop stays still; only bead moves animate.
 
 ## Play
 
-Open `index.html` in a modern web browser. Choose a challenge, click a bead to
-select it, then use the **Up** or **Down** control to move it across the beam.
+Open `index.html` in a modern web browser. In Challenge 01, click the 1-value
+bead and move it down once for Node A's target of 3; then move the 4-value
+bead down once for Node B's target of 12. Both nodes must balance before the
+90-second ledger timer ends. Click a bead to select it, then use the **Up** or
+**Down** control to move it across the beam.
 Focus the abacus to use **Left/Right** to select a bead and **Up/Down** to move
 it. Each column displays its value, current sum, and target sum; green marks a
 match and amber marks a column to adjust. Match each column and node target
